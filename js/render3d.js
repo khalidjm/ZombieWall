@@ -189,7 +189,8 @@ float k=n(vec2(atan(v.x,-v.z)*5.,y*38.))*.6+n(vec2(atan(v.x,-v.z)*13.,y*90.))*.4
     const rows = Math.max(1, Math.round(H / .74)), rh = H / rows;
     for (let r = 0; r < rows; r++) for (let i = -9; i <= 9; i++) { const v = hash(r * 31 + i * 7 + 99); if (dmg && r > rows - 4 && hash(r * 13 + i * 5 + 60) > .72 && Math.abs(i) < 6) continue; add(.42 - hash(r * 17 + i * 3 + 70) * .09, rh * (r + .5), (i + (r % 2) * .5) * 1.56, 1, rh / .74, 1, v); }
     MERLON.length = 0;
-    for (let i = -10; i <= 10; i++) { const z = i * 1.36; if (dmg && hash(i + 40) > .6) continue; if (i % 2) MERLON.push([.34, H + .02, z, i]); else add(.34, H + .34, z, .72, .95, .62, hash(i + 77)); }
+    for (let i = -10; i <= 10; i++) { const z = i * 1.36; if (!i || dmg && hash(i + 40) > .6) continue; // the gun stands in the middle gap
+      if (i % 2) MERLON.push([.34, H + .02, z, i]); else add(.34, H + .34, z, .72, .95, .62, hash(i + 77)); }
     if (dmg) for (let i = 0; i < 16; i++) add(-.3 - hash(i) * 2, .12, (hash(i * 3) - .5) * 12, .45, .5, .4, hash(i * 9), hash(i * 2) * 6);
     for (const s of [-1, 1]) for (let r = 0; r < rows + 4; r++) for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + (r % 2) * .39; add(1.5 + Math.cos(a) * 1.75, rh * (r + .5), s * 14.2 + Math.sin(a) * 1.75, 1, rh / .74, .95, hash(r * 11 + i * 5 + s), -a); }
     const m = many(stone, wallMats[0], list); cols.forEach((c, i) => m.setColorAt(i, c)); wall.add(m); // the plain core below casts the shadow for all of them
@@ -288,23 +289,53 @@ float k=n(vec2(atan(v.x,-v.z)*5.,y*38.))*.6+n(vec2(atan(v.x,-v.z)*13.,y*90.))*.4
     return tipOf(q);
   }
 
+  // ---------------- the wall gun ----------------
+  // Built along +z, the side lookAt turns to the target. It hangs on the trunnion at the top of the tripod.
+  const gun = new T.Group(), gunTop = new T.Group(), gunTo = V(-9, 1, 0), gunNow = gunTo.clone(), GY3 = .95, GLEN = 2.15;
+  const steel = '#3d434b', dark = '#23272c', olive = '#8a9658', brass = '#d9a441', along = (r0, r1, l, z, c, y = 0, n = 14) => [new T.CylinderGeometry(r1, r0, l, n), c, place(0, y, z, 0, 1, 1, 1, Math.PI / 2)];
+  const iron3 = lit({ roughness: .45, metalness: .35 }), hotMat = lit({ roughness: .4, metalness: .35, emissive: '#ff3a0a', emissiveIntensity: 0 });
+  const legs = new T.Mesh(merge(...[[-.5, 0], [.5, .55], [.5, -.55]].map(([x, z]) => [new T.CylinderGeometry(.06, .075, 1.15, 8), steel, new T.Matrix4().compose(V(x / 2, .46, z / 2), new T.Quaternion().setFromUnitVectors(V(0, 1, 0), V(-x, .95, -z).normalize()), V(1, 1, 1))]), [new T.CylinderGeometry(.17, .2, .16, 14), dark, place(0, .86, 0)]), iron3);
+  const body = new T.Mesh(merge(
+    [new T.BoxGeometry(.3, .34, .95), olive, place(0, .08, -.25)], [new T.BoxGeometry(.2, .07, .8), dark, place(0, .28, -.25)], along(.1, .1, .16, -.78, dark, .08),
+    ...[-.13, .13].map(x => [new T.CylinderGeometry(.035, .035, .34, 8), dark, place(x, .06, -.9)]), // the two grips
+    ...[-1, 1].map(s => [new T.BoxGeometry(.5, .78, .05), olive, place(s * .4, .2, .26, s * .38)]), [new T.BoxGeometry(.34, .2, .05), olive, place(0, -.1, .34)], // shield with a slit for the barrel
+    [new T.BoxGeometry(.3, .36, .46), '#75804a', place(.36, -.08, -.28)], ...Array.from({ length: 6 }, (_, i) => [new T.CylinderGeometry(.03, .03, .22, 6), brass, place(.32 - i * .04, .13 + Math.sin(i / 5 * 3.1) * .07, -.28, 0, 1, 1, 1, Math.PI / 2)]),
+    [new T.TorusGeometry(.12, .018, 6, 18), dark, place(0, .46, -.05)], [new T.BoxGeometry(.02, .2, .02), dark, place(0, .38, -.05)]), iron3);
+  const barrel = new T.Mesh(merge(along(.1, .1, 1, .68, steel, .08), ...Array.from({ length: 7 }, (_, i) => along(.135, .135, .045, .3 + i * .14, dark, .08)), along(.06, .055, .95, 1.5, steel, .08), along(.1, .085, .22, GLEN - .12, dark, .08)), hotMat);
+  body.castShadow = barrel.castShadow = legs.castShadow = true; gunTop.add(body, barrel); gunTop.position.y = GY3; gun.add(legs, gunTop); gun.scale.setScalar(1.12); scene.add(gun);
+  const muzzle3 = V(0, 0, 0); let gunKick = 0;
+  function drawGun(dt) {
+    const a = B.aim, p = a && a.z && seen.get(a.z);
+    if (p) gunTo.set(p.x, p.y + p.s * .95, p.z); else if (a) gunTo.copy(a.p || gunTo);
+    gunNow.lerp(gunTo, Math.min(1, dt * 22)); gunKick = Math.max(0, gunKick - dt * 12);
+    gun.position.set(.32, B.H, 0); gun.updateMatrixWorld(); gunTop.lookAt(gunNow); barrel.position.z = -gunKick * .1;
+    gun.updateMatrixWorld(true); muzzle3.set(0, .08, GLEN).applyMatrix4(gunTop.matrixWorld);
+    hotMat.emissiveIntensity = B.gunHeat ** 4 * 1.2;
+    if (B.gunJam && dt && Math.random() < dt * 30) puff({ x: muzzle3.x + rnd(0, 1), y: muzzle3.y + .1, z: muzzle3.z, vx: rnd(-.2, .2), vy: rnd(.8, 1.6), c: [.8, .8, .8], s0: .1, s1: .5, life: .8, a: .45 });
+  }
+  function gunShot() { // recoil and a brass case flying out
+    gunKick = 1; shake = Math.max(shake, 1.2);
+    puff({ x: gun.position.x, y: B.H + GY3 + .2, z: .3, vx: rnd(.5, 1.5), vy: rnd(1.5, 2.6), vz: rnd(.8, 1.8), g: 12, c: [1, .75, .3], s0: .06, s1: .06, life: .6 });
+  }
+
   // ---------------- shots, blasts, skills ----------------
   const cash3 = [];
-  const CT = { pierce: [1, .97, .9], chain: SPARK, net: [.85, .75, .5], cmd: [1, .4, .35], drone: [.5, .85, 1] };
+  const CT = { gun: [1, .72, .25], pierce: [1, .97, .9], chain: SPARK, net: [.85, .75, .5], cmd: [1, .4, .35], drone: [.5, .85, 1] };
   const arc = (a, b, k, h) => V(lerp(a.x, b.x, k), lerp(a.y, b.y, k) + Math.sin(k * Math.PI) * h, lerp(a.z, b.z, k));
   const dronePos = now => V(-4 - Math.sin(now / 700) * 2, B.H + 4.4 + Math.sin(now / 300) * .2, Math.cos(now / 900) * 3);
   function flame(x, y, z, r, a = 1) { dab(glows, x, y, z, r, FIRE, .75 * a); dab(glows, x, y + r * .3, z, r * .5, HOT, .7 * a); }
   function drawFx3(dt, now) {
     for (let i = B.tr.length - 1; i >= 0; i--) {
       const t = B.tr[i];
+      if (!t.p && t.kind === 'gun') { t.p = muzzle3.clone(); t.q = gunNow.clone(); if (!t.hit) { t.q.x += rnd(-.3, .3); t.q.z += rnd(-.3, .3); } t.fresh = 1; gunShot(); }
       if (!t.p) { const z = lane(t.x, t.y); t.q = V(-t.x, t.y + .9, z); t.p = t.kind === 'drone' ? dronePos(now) : aimAt(t.k, t.q); t.fresh = 1; }
       t.t += dt; if (t.t > .1) { B.tr.splice(i, 1); continue; }
       const fade = 1 - t.t / .1;
       if (t.kind !== 'drone') { dab(glows, t.p.x, t.p.y, t.p.z, .85, t.kind === 'chain' ? SPARK : FIRE, fade); dab(glows, t.p.x, t.p.y, t.p.z, .34, HOT, fade); }
-      if (t.fresh) { t.fresh = 0; if (t.kind === 'cone') { const n = t.snd === 'cone' ? 5 : 3; for (let k = 0; k < n; k++) { const d = t.q.clone().sub(t.p), v = rnd(2.4, 3.4); puff({ x: t.p.x, y: t.p.y, z: t.p.z, vx: d.x * v, vy: d.y * v, vz: d.z * v + rnd(-1, 1), c: FIRE, s0: .16, s1: .75, life: .34, a: .6, add: 1 }); } } else if (t.kind !== 'splash') puff({ x: t.q.x, y: t.q.y, z: t.q.z, vy: 1, c: GORE, s0: .12, s1: .4, life: .22, a: .7 }); }
+      if (t.fresh) { t.fresh = 0; if (t.kind === 'cone') { const n = t.snd === 'cone' ? 5 : 3; for (let k = 0; k < n; k++) { const d = t.q.clone().sub(t.p), v = rnd(2.4, 3.4); puff({ x: t.p.x, y: t.p.y, z: t.p.z, vx: d.x * v, vy: d.y * v, vz: d.z * v + rnd(-1, 1), c: FIRE, s0: .16, s1: .75, life: .34, a: .6, add: 1 }); } } else if (t.kind !== 'splash') puff({ x: t.q.x, y: t.q.y, z: t.q.z, vy: 1, c: t.hit === false ? DUST : GORE, s0: .12, s1: .4, life: .22, a: .7 }); }
       if (t.kind === 'splash' || t.kind === 'cone' && t.snd === 'cone') continue;
       const far = t.p.clone().lerp(t.q, Math.min(1, .35 + t.t * 9)), from = t.p.clone().lerp(t.q, Math.max(0, t.t * 9 - .25));
-      trail(from, far, t.kind === 'pierce' ? .09 : .055, CT[t.kind] || [1, .85, .45], t.kind === 'pierce' ? .95 * fade + .1 : .9);
+      trail(from, far, t.kind === 'pierce' || t.kind === 'gun' ? .09 : .055, CT[t.kind] || [1, .85, .45], t.kind === 'pierce' ? .95 * fade + .1 : .9);
     }
     for (const sh of B.shells) {
       const k = 1 - sh.t / sh.T; if (!sh.q3) { sh.q3 = V(-sh.x, sh.y + .3, lane(sh.x, sh.y)); sh.p3 = sh.rock ? V(2, B.H + 2, -7.5) : aimAt(sh.k, sh.q3.clone().setY(sh.q3.y + 4)); }
@@ -373,7 +404,13 @@ float k=n(vec2(atan(v.x,-v.z)*5.,y*38.))*.6+n(vec2(atan(v.x,-v.z)*13.,y*90.))*.4
   // ---------------- text over the scene ----------------
   function drawLabels(dt, now) {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, Hc); ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-    if (B.focus) { const [x, y] = toPx(V(-B.focus.x, .1, 0)), r = 15 + 2 * Math.sin(now / 120); ctx.strokeStyle = '#ff453a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, r * 1.5, r * .7, 0, 0, 7); ctx.stroke(); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, r * .6, r * .28, 0, 0, 7); ctx.stroke(); }
+    { // how hot the gun is: a ring around the target that fills up while firing, and over the gun while it cools
+      const at = B.aim && !B.gunJam ? toPx(gunNow) : B.gunHeat > 0 ? toPx(V(.3, B.H + 2.5, 0)) : null;
+      if (at) { const r = B.aim && !B.gunJam ? 30 : 13, c = B.gunJam ? '#ff453a' : B.gunHeat > .7 ? '#ff9f2e' : '#fff'; ctx.lineWidth = 6; ctx.strokeStyle = '#00000070'; ctx.beginPath(); ctx.arc(at[0], at[1], r, 0, 7); ctx.stroke(); ctx.lineWidth = 3.5; ctx.strokeStyle = c; ctx.beginPath(); ctx.arc(at[0], at[1], r, -1.57, -1.57 + 6.283 * B.gunHeat); ctx.stroke();
+        if (B.gunJam) { ctx.font = '800 14px ui-rounded, system-ui'; ctx.strokeStyle = '#000000b0'; ctx.lineWidth = 3; ctx.strokeText('حامي', at[0], at[1] - 20); ctx.fillStyle = '#ff7a5a'; ctx.fillText('حامي', at[0], at[1] - 20); } }
+    }
+    if (!S.tut.gun && !B.aim && B.phase === 'play') { const y = toPx(V(-6, 0, 2))[1], t = 'اضغط واسحب على الزومبي حتى يرمي الرشاش'; ctx.font = '800 16px ui-rounded, system-ui'; ctx.strokeStyle = '#000000c0'; ctx.lineWidth = 4; ctx.globalAlpha = .75 + .25 * Math.sin(now / 250); ctx.strokeText(t, W / 2, y); ctx.fillStyle = '#ffdf6b'; ctx.fillText(t, W / 2, y); ctx.globalAlpha = 1; }
+    if (B.focus && !B.aim) { const [x, y] = toPx(V(-B.focus.x, .1, 0)), r = 15 + 2 * Math.sin(now / 120); ctx.strokeStyle = '#ff453a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, r * 1.5, r * .7, 0, 0, 7); ctx.stroke(); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, r * .6, r * .28, 0, 0, 7); ctx.stroke(); }
     for (const [z, p] of seen) {
       const big = ZT[z.t].giant, at = big || z.t === 'heavy' && z.hp < z.mhp || p.bare ? toPx(V(p.x, p.y + 1.85 * p.s, p.z)) : null; if (!at) continue;
       if (big || z.t === 'heavy' && z.hp < z.mhp) { const n = big ? 54 : 24; rr(at[0] - n / 2 - 1, at[1] - 1, n + 2, big ? 8 : 6, 3, '#000000a6'); px(at[0] - n / 2, at[1], n * Math.max(0, z.hp / z.mhp), big ? 6 : 4, big ? '#ff5040' : '#f0b440'); }
@@ -411,11 +448,11 @@ float k=n(vec2(atan(v.x,-v.z)*5.,y*38.))*.6+n(vec2(atan(v.x,-v.z)*13.,y*90.))*.4
   removeEventListener('resize', size2d); addEventListener('resize', () => resize());
   dropAt = () => { const p = toPx(V(-B.drop.x, B.drop.y + .5, 1.5)); return p; };
   const ray = new T.Raycaster(), plane = new T.Plane(V(0, 1, 0), 0), hitP = V(0, 0, 0);
-  tapX = (x, y) => {
+  pickAt = (x, y) => {
     let hit = null, best = 1; // a zombie under the finger first: one up on the pile stands in front of the wall, not over ground
-    for (const [z, p] of seen) { const [a, b] = toPx(V(p.x, p.y + p.s * .9, p.z)), [, c] = toPx(V(p.x, p.y, p.z)), e = Math.hypot(a - x, b - y) / Math.max(28, Math.abs(c - b)); if (e < best) { best = e; hit = z; } }
-    if (hit) return Math.min(FIELD, Math.max(0, zx(B, hit)));
-    ray.setFromCamera(new T.Vector2(x / w * 2 - 1, 1 - y / h * 2), cam); const p = ray.ray.intersectPlane(plane, hitP); return p && p.x < .5 ? Math.min(FIELD, Math.max(0, -p.x)) : null;
+    for (const [z, p] of last === B ? seen : []) { const [a, b] = toPx(V(p.x, p.y + p.s * .9, p.z)), [, c] = toPx(V(p.x, p.y, p.z)), e = Math.hypot(a - x, b - y) / Math.max(28, Math.abs(c - b)); if (e < best) { best = e; hit = z; } }
+    if (hit) return { x: zx(B, hit), y: zy(B, hit), z: hit };
+    ray.setFromCamera(new T.Vector2(x / w * 2 - 1, 1 - y / h * 2), cam); const p = ray.ray.intersectPlane(plane, hitP); return p && p.x < .5 ? { x: Math.min(FIELD, Math.max(0, -p.x)), y: 0, z: null, p: p.clone() } : null;
   };
   render = dt => {
     if (!w || !h) return;
@@ -425,7 +462,7 @@ float k=n(vec2(atan(v.x,-v.z)*5.,y*38.))*.6+n(vec2(atan(v.x,-v.z)*13.,y*90.))*.4
     if (landKey !== B.info.c) { landKey = B.info.c; buildLand(ci, B.info.c); }
     const wk = [B.info.c, B.H, B.wallDmg, ...Object.keys(S.ww || {}).map(k => k + wwLv(S, k))].join(); if (wk !== wallKey) { if (wallKey && dt && last === B) for (let i = 0; i < 12; i++) puff({ x: -.5, y: B.H - rnd(0, 2), z: rnd(-5, 5), vx: rnd(-2, 0), vy: rnd(-1, 2), c: DUST, s0: .4, s1: 1.6, life: 1, a: .6 }); wallKey = wk; buildWall(); }
     const L = all(); for (const [m] of L) m.count = 0;
-    drawCam(dt, now); drawMound(); drawZombies(dt); drawArmy3(now, dt); drawFx3(dt, now);
+    drawCam(dt, now); drawMound(); drawZombies(dt); drawArmy3(now, dt); drawGun(dt); drawFx3(dt, now);
     last = B;
     for (const [m, a] of all()) { m.visible = m.count > 0; if (m.count) for (const b of a) { b.clearUpdateRanges(); b.addUpdateRange(0, m.count * b.itemSize); b.needsUpdate = true; } }
     R.render(scene, cam); drawLabels(dt, now);

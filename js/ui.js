@@ -143,7 +143,7 @@ function armyTab() {
   const nx = Object.entries(UNLOCK).filter(([, l]) => l > S.best).sort((a, b) => a[1] - b[1])[0];
   const NAMES = { skills: 'القابليات', chests: 'الصناديق', tasks: 'المهام اليومية', perks: 'مهارات الجنود', auto: 'القابليات التلقائية', prestige: 'النفير', commander: 'القائد', events: 'الأحداث', weapons: 'أسلحة السور', sk2: 'مكان قابلية ثاني', sk3: 'مكان قابلية ثالث' };
   if (nx) h += `<p class="hint">الجاي: <b>${NAMES[nx[0]]}</b> تنفتح بالمرحلة ${nx[1]}</p>`;
-  h += `<p class="hint">اضغط مطوّل على الترقية حتى تكرر · اضغط على الساحة حتى توجّه الرمي · كل 25 مستوى نجمة تضاعف الضرر</p>`;
+  h += `<p class="hint">اضغط مطوّل على الترقية حتى تكرر · اضغط واسحب على الساحة: رشاش السور يرمي وين إصبعك والجيش يساعده · كل 25 مستوى نجمة تضاعف الضرر</p>`;
   h += `<div class="row">${ic(icon('save', '▣'), '#3a6a8a')}<div class="mid"><b>حفظ التقدم</b><small>نسخة ترجّعها إذا مسحت اللعبة</small></div>${btn('backup', 'افتح', '', true, 'alt')}</div>`;
   return h;
 }
@@ -308,8 +308,18 @@ panel.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); 
 cv.addEventListener('pointerdown', e => {
   const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   if (B.drop && Math.hypot(x - dropAt()[0], y - dropAt()[1]) < 38) { const c = claimDrop(S, B); sfx('coin'); banner(`إمدادات +${fmt(c)} ●`); return; }
-  const at = tapX(x, y); if (B.phase === 'play' && at !== null) setFocus(B, at);
+  finger = { id: e.pointerId, x, y };
 });
+// Holding a finger on the field fires the wall gun at what is under it, and the army helps there.
+let finger = null;
+addEventListener('pointermove', e => { if (finger && e.pointerId === finger.id) { const r = cv.getBoundingClientRect(); finger.x = e.clientX - r.left; finger.y = e.clientY - r.top; } });
+const lift = e => { if (finger && e.pointerId === finger.id) finger = null; };
+addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+function aimGun() { // every frame, because the zombies walk under a finger that stays still
+  B.aim = finger && pickAt(finger.x, finger.y);
+  if (B.aim) setFocus(B, B.aim.x);
+  if (B.gunHeat > .4) S.tut.gun = 1; // knows how to shoot: hide the hint
+}
 
 // ---------------- popups ----------------
 const ov = $('#ov'), queue = [];
@@ -465,12 +475,13 @@ function loop(now) {
   requestAnimationFrame(loop); // first, so one bad frame can never stop the game for good
   const real = Math.min(.05, (now - last) / 1000); last = now;
   if (!paused && B.phase === 'play') {
-    const n = speed * 2, dt = real * speed / n;
+    const n = speed * 2, dt = real * speed / n; aimGun();
     for (let i = 0; i < n; i++) step(S, B, dt);
     while (B.ev.length) {
       const e = B.ev.shift();
       if (e === 'giant') { banner('العملاق قادم!'); shake = 8; sfx('giant'); }
       else if (e === 'rush') { banner('الهجمة الأخيرة!'); shake = 8; sfx('boss'); }
+      else if (e === 'gunhot') { sfx('gunhot'); if (!S.tut.gunhot) { S.tut.gunhot = 1; banner('الرشاش حمى! خليه يبرد ثانيتين', 2); } }
       else if (e === 'over') { shake = Math.max(shake, 3); sfx('over'); }
       else if (e === 'rock') { shake = 5; sfx('rock'); }
       else if (e === 'smash1') banner('العملاق وصل! راح يكسر السور');
@@ -481,7 +492,7 @@ function loop(now) {
       else if (e === 'wave') { banner('الموجة ' + B.wave, 1.4); sfx('wave'); }
       else if (e === 'pick') overlay(`<h2>الموجة ${B.wave} خلصت</h2><p>اختار دعم:</p><div class="picks three">${B.picks.map(p => pickCard(icon('ep_' + p.id, '✚'), '#c04a3a', p.n, p.d, `data-ep="${p.id}"`)).join('')}</div>`);
     }
-    if ((B.phase === 'won' || B.phase === 'lost') && !endPending) { endPending = true; setTimeout(onEnd, 500); }
+    if ((B.phase === 'won' || B.phase === 'lost') && !endPending) { endPending = true; B.aim = null; setTimeout(onEnd, 500); }
   }
   render(paused ? 0 : real * speed);
   if ((hudT += real) > .15) { hudT = 0; hud(); drawPanel(); }

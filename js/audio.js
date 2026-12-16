@@ -70,6 +70,7 @@ const SFX = {
     else if (kind === "net") { if (!gate("net", .12)) return; noise(t, { f: 500, q: .7, peak: .18, a: .03, dec: .2, sweep: 1500 }); }
     else if (kind === "mortar") { if (!gate("mortar", .15)) return; tone(t, { f: 95, to: 40, type: "sine", peak: .5, dec: .2 }); noise(t, { f: 350, type: "lowpass", peak: .3, dec: .15 }); }
     else if (kind === "dushka") { if (!gate("dushka", .06)) return; noise(t, { f: R(1500, 1900), q: 1, peak: .3, dec: .05 }); tone(t, { f: 140, to: 60, type: "square", peak: .07, dec: .04 }); }
+    else if (kind === "gun") { if (!gate("gun", .07)) return; noise(t, { f: R(900, 1200), q: .6, peak: .42, dec: .07, sweep: 350 }); tone(t, { f: 130, to: 45, type: "triangle", peak: .3, dec: .07 }); }
     else if (kind === "cmd") { if (!gate("cmd", .1)) return; noise(t, { f: 2000, q: 1, peak: .3, dec: .06 }); tone(t, { f: 220, to: 70, type: "square", peak: .08, dec: .05 }); }
   },
   boom() { if (!gate('boom', .08)) return; const t = SND.ctx.currentTime; noise(t, { f: 900, type: 'lowpass', peak: .55, dec: .45, sweep: 80 }); tone(t, { f: 90, to: 30, type: 'sine', peak: .5, dec: .35 }); },
@@ -80,6 +81,7 @@ const SFX = {
     noise(t, { f: R(500, 800) / big, q: 2, peak: .16, dec: .09 * big });
     tone(t, { f: R(140, 200) / big, to: R(60, 90) / big, type: 'sawtooth', peak: .05 * big, a: .01, dec: .18 * big });
   },
+  gunhot() { const t = SND.ctx.currentTime; noise(t, { f: 5000, type: 'highpass', peak: .2, a: .02, dec: .9 }); tone(t, { f: 700, to: 300, peak: .06, dec: .12 }); },
   over() { const t = SND.ctx.currentTime; tone(t, { f: 220, to: 110, type: 'square', peak: .16, dec: .25 }); tone(t + .12, { f: 165, to: 80, type: 'square', peak: .14, dec: .3 }); },
   giant() { const t = SND.ctx.currentTime; for (let i = 0; i < 3; i++) tone(t + i * .05, { f: 70 + i * 7, to: 40, type: 'sawtooth', peak: .22, a: .15, dec: 1.1, det: i * 12 }); noise(t, { f: 300, type: 'lowpass', peak: .3, a: .2, dec: 1 }); },
   boss() { const t = SND.ctx.currentTime; for (const d of [0, .3]) { tone(t + d, { f: 110, type: 'sawtooth', peak: .14, dec: .25 }); noise(t + d, { f: 150, type: 'lowpass', peak: .4, dec: .2 }); } },

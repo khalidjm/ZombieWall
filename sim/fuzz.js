@@ -45,6 +45,7 @@ for (let round = 0; round < 1500; round++) {
       if (B.phase === 'pick') { pickEndless(S, B, pick(B.picks).id); B.phase = 'play'; }
       const dt = pick([.02, .05, .1]); step(S, B, dt); t += dt;
       if (Math.random() < .01) castSkill(S, B, pick(SKIDS));
+      if (Math.random() < .03) { const z = pick(B.Z); B.aim = Math.random() < .4 ? null : z ? { x: zx(B, z), y: zy(B, z), z } : { x: 5, y: 0, z: null }; } // z may be long dead
       if (Math.random() < .005) setFocus(B, Math.random() * 18);
       if (B.drop && Math.random() < .05) claimDrop(S, B);
       if (Math.random() < .002) { const bad = []; badNums(B, 'B', bad, 0); if (bad.length) { print('NaN in battle', S.level, kind, bad.join(' ')); errs++; break; } }

@@ -23,7 +23,12 @@ function camera() {
 }
 const sx = x => WX - x * Z, sy = y => GY - y * Z;
 const wx = px => (WX - px) / Z; // screen x -> world x
-function tapX(x, y) { return x < sx(0) ? wx(x) : null; } // distance from the wall under a tap, null on the wall
+// What is under a finger: { x: metres from the wall, y: height, z: the zombie or null }, null on the wall.
+function pickAt(x, y) {
+  let hit = null, best = 30;
+  for (const z of B.Z) { const e = Math.hypot(sx(zx(B, z)) - x, sy(zy(B, z) + .9) - y); if (e < best) { best = e; hit = z; } }
+  return hit ? { x: zx(B, hit), y: zy(B, hit), z: hit } : x < sx(0) ? { x: wx(x), y: 0, z: null } : null;
+}
 function dropAt() { return [sx(B.drop.x), sy(B.drop.y) - 10]; } // supply crate on screen
 let G = ctx; // where shapes are drawn: the screen, or a cached layer
 function rr(x, y, w, h, r, c) { G.fillStyle = c; G.beginPath(); G.roundRect(x, y, w, h, r); G.fill(); }
@@ -241,7 +246,7 @@ function drawFx(dt) {
       const g = ctx.createLinearGradient(ox, oy, ex, ey); g.addColorStop(0, 'rgba(255,240,150,.9)'); g.addColorStop(1, 'rgba(255,80,20,.1)');
       ctx.strokeStyle = g; ctx.lineWidth = 7;
     } else {
-      ctx.strokeStyle = t.kind === 'pierce' ? 'rgba(255,255,255,.85)' : t.kind === 'chain' ? 'rgba(120,230,250,.9)' : t.kind === 'net' ? 'rgba(220,200,150,.7)' : t.kind === 'cmd' ? 'rgba(255,120,120,.9)' : t.kind === 'drone' ? 'rgba(150,220,255,.85)' : 'rgba(255,224,138,.8)';
+      ctx.strokeStyle = t.kind === 'pierce' ? 'rgba(255,255,255,.85)' : t.kind === 'chain' ? 'rgba(120,230,250,.9)' : t.kind === 'net' ? 'rgba(220,200,150,.7)' : t.kind === 'cmd' ? 'rgba(255,120,120,.9)' : t.kind === 'gun' ? 'rgba(255,190,80,.95)' : t.kind === 'drone' ? 'rgba(150,220,255,.85)' : 'rgba(255,224,138,.8)';
       ctx.lineWidth = t.kind === 'pierce' ? 2 : 1.3;
     }
     ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ex, ey); ctx.stroke();

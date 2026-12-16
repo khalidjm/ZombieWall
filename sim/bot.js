@@ -36,7 +36,7 @@ const log = [];
 while (locate(S.level).c <= maxCity && total < 3600 * 60) {
   const B = newBattle(S); botMeta(S); botBuy(S, B, panic);
   let t = 0;
-  while (B.phase === 'play') { step(S, B, .05); t += .05; if (Math.round(t * 20) % 10 === 0) botBuy(S, B, false); }
+  while (B.phase === 'play') { if (GUNNER) { const z = B.Z.find(z => !z.dead && isAir(z) && z.x < 8) || nearest(B, B.Z.filter(z => !z.dead && zx(B, z) < 16)); B.aim = z ? { x: zx(B, z), y: zy(B, z), z } : null; } step(S, B, .05); t += .05; if (Math.round(t * 20) % 10 === 0) botBuy(S, B, false); }
   total += t + 4; cityT += t + 4;
   const info = B.info;
   if (B.phase === "won") { panic = false; const r = winLevel(S, B); if (r.city) { log.push(`city ${r.from} done: ${(cityT/60).toFixed(1)} min, losses ${cityL}, prestiges ${prest}, vets ${S.vets}, gems ${S.gems}, total ${(total/60).toFixed(0)} min`); cityT = 0; cityL = 0; prest = 0; } }

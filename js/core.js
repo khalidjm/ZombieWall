@@ -140,6 +140,11 @@ const WWIDS = Object.keys(WW);
 const WW_MAX = 10;
 const wwNeed = lv => 3 + lv * 2;
 
+// ---------------- the wall gun ----------------
+// Fires only while the player holds a finger on the field. rate: shots a second, share: its power next to the whole army's,
+// hot: seconds of fire until it jams, cool: seconds from full heat to cold, ok: heat at which a jammed gun fires again.
+const WGUN = { rate: 9, share: .5, hot: 3.5, cool: 3, ok: .3 };
+
 // ---------------- prestige (النفير) ----------------
 const PR = {
   fire:  { n: 'قوة النار', d: '+15% ضرر لكل الجيش', max: 60, c: 3, g: 1.28 },
@@ -519,7 +524,7 @@ function baseBattle(S, info, lives) {
     Z: [], shells: [], acc: [], spawnAcc: 0, overAcc: 0, h: 0, toe: 0, phase: 'play', endT: 0, cash: 0,
     giantAt: [], ev: [], fx: [], tr: [], cd: {}, rage: 0, slow: 0, roar: 0, fireT: 0, drone: 0, mines: [], timed: [],
     stun: [0, 0, 0, 0, 0], focus: null, drop: null, dropT: 45, buffs: { dmg: 0, slow: 0, cool: 0, crit: 0, wall: 0 },
-    cmdAcc: 0, stakeAcc: 0, catT: 3, droneAcc: 0, blasts: [], wave: 0, pts: 0, megaDmg: 0, heat: info.mode !== 'camp' ? 1 : info.boss ? S.heat ** HEAT.boss : S.heat, rush: 0, lull: 0, peak: 0, perfect: true, dps: armyDps(S),
+    aim: null, gunAcc: 1, gunHeat: 0, gunJam: false, cmdAcc: 0, stakeAcc: 0, catT: 3, droneAcc: 0, blasts: [], wave: 0, pts: 0, megaDmg: 0, heat: info.mode !== 'camp' ? 1 : info.boss ? S.heat ** HEAT.boss : S.heat, rush: 0, lull: 0, peak: 0, perfect: true, dps: armyDps(S),
   };
 }
 function initCooldowns(S, B) { for (const id of SKIDS) B.cd[id] = skCd(S, B, id) / 2; } // all of them, so swapping skills mid-battle skips no wait
@@ -865,6 +870,22 @@ function step(S, B, dt) {
       if (B.tr.length < 80) B.tr.push({ k: -2, x: zx(B, t), y: zy(B, t), t: 0, kind: 'cmd' });
       sfx('shot', 'cmd');
     }
+  }
+  // wall gun: the UI sets B.aim every frame, { x, y, z }: z is the zombie under the finger, null on bare ground
+  if (B.aim && !B.gunJam) {
+    B.gunAcc += dt * WGUN.rate; B.gunHeat += dt / WGUN.hot;
+    while (B.gunAcc >= 1) {
+      B.gunAcc--;
+      const z = B.aim.z;
+      if (z && !z.dead) hit(S, B, z, dmgTo(S, B, -4, z, B.dps * WGUN.share * dmgM / WGUN.rate), -4);
+      if (B.tr.length < 80) B.tr.push({ k: -4, x: B.aim.x, y: B.aim.y, t: 0, kind: 'gun', hit: !!z });
+      sfx('shot', 'gun');
+    }
+    if (B.gunHeat >= 1) { B.gunHeat = 1; B.gunJam = true; B.ev.push('gunhot'); }
+  } else {
+    B.gunAcc = Math.min(1, B.gunAcc + dt * WGUN.rate); // ready at the next touch, but quick taps fire no faster
+    B.gunHeat = Math.max(0, B.gunHeat - dt / WGUN.cool);
+    if (B.gunHeat <= WGUN.ok) B.gunJam = false;
   }
   // wall weapons
   const st = wwLv(S, 'stakes');
