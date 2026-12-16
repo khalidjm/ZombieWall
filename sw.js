@@ -1,6 +1,6 @@
 // Offline cache. Whenever any file changes, bump V here and every ?v= in index.html to the same number:
 // the new page then never runs with scripts from the old cache.
-const V = 2, VERSION = 'zombiewall-v' + V;
+const V = 3, VERSION = 'zombiewall-v' + V;
 const FILES = ['./', './index.html', ...['core', 'icons', 'audio', 'render', 'three.min', 'models3d', 'cities3d', 'render3d', 'ui'].map(f => `./js/${f}.js?v=${V}`), './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

@@ -69,6 +69,19 @@ await p.waitForTimeout(3200); const g2 = await p.evaluate(() => ({ jam: B.gunJam
 await touch('touchEnd'); await p.waitForTimeout(2600); const g3 = await p.evaluate(() => ({ jam: B.gunJam, aim: B.aim, hp: B.Z[0].hp, hp2: 0 })); await p.waitForTimeout(400); g3.hp2 = await p.evaluate(() => B.Z[0].hp);
 check(g0.hp === 1e9 && g0.heat === 0 && g1.on && g1.hp < g0.hp && g1.heat > .1, 'dragging a finger onto a zombie shoots it ' + JSON.stringify([g0, g1]));
 check(g2.jam && !g3.jam && g3.aim === null && g3.hp === g3.hp2, 'the gun jams when held too long, cools down, and is silent without a finger ' + JSON.stringify([g2, g3]));
+const more = await p.evaluate(async () => {
+  const W8 = ms => new Promise(r => setTimeout(r, ms)), E = (t, id, x = 150, y = 300) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: y, bubbles: true })), out = {};
+  const fresh = () => { closeOv(); S.level = S.best = 9; S.wall = 1; S.slots = [{ t: 'guard', l: 1, perks: [] }, null, null, null, null]; startLevel(); B.info.hp = 1e9; B.dropT = 1e9; paused = false; };
+  fresh(); await W8(200); E('pointerdown', 1); E('pointerup', 1); out.tap = !!B.focus;
+  await W8(100); E('pointerdown', 1); E('pointerdown', 2, 200); E('pointerup', 2); await W8(100); out.second = !!B.aim; E('pointerup', 1); await W8(100); out.lifted = !B.aim;
+  fresh(); setSpeed(4); await W8(200); E('pointerdown', 1); const t = performance.now(); while (!B.gunJam && performance.now() - t < 6000) { B.lives = 20; await W8(5); } out.hot = Math.round(performance.now() - t); E('pointerup', 1); setSpeed(1);
+  fresh(); paused = true; for (let i = 0; i < 2400; i++) { step(S, B, 1 / 30); B.lives = 20; if (i % 10 === 0) render(1 / 30); } // the mound is at the top of the wall
+  let z = null, q = null, d = 1e9; for (const [a, b] of D3.seen) { const e = Math.hypot(b.x - .32, b.y + b.s * .95 - B.H - 1.06, b.z); if (a.st && e < d) { d = e; z = a; q = b; } }
+  B.aim = { x: zx(B, z), y: zy(B, z), z }; for (let i = 0; i < 40; i++) render(1 / 60);
+  const shot = { k: -4, x: B.aim.x, y: B.aim.y, t: 0, kind: 'gun', hit: true }; B.tr.push(shot); render(1 / 60); out.close = +d.toFixed(2); out.flash = +shot.p.distanceTo(new THREE.Vector3(q.x, q.y + q.s * .95, q.z)).toFixed(2); B.aim = null; paused = false; return out;
+});
+check(more.tap, 'a tap shorter than a frame still aims the army'); check(more.second && more.lifted, 'a second finger does not stop the gun, lifting the first does');
+check(more.hot > 3000 && more.hot < 4500, `the gun heats in real time at x4 (${more.hot} ms)`); check(more.close < 2 && more.flash < .3, `the flash stays on a zombie closer than the muzzle (${more.close} m away, flash ${more.flash} m off)`);
 const links = await p.evaluate(() => { const gl = D3.R.getContext(), o = gl.linkProgram; let n = 0; render(1 / 60); gl.linkProgram = function (x) { n++; o.call(gl, x); }; for (let i = 0; i < 4; i++) { breakWall(B, .1); render(1 / 60); } gl.linkProgram = o; paused = false; return n; });
 check(!links, `hitting the wall compiles nothing (${links})`);
 for (const [name, slow, ok] of [['a 30 fps limit (Low Power Mode) keeps the picture sharp', 'true', s => s.ratio === 2 && s.shadows], ['a phone that is really slow gets a lighter picture', 'window.D3 && D3.ratio > 1.4', s => s.ratio < 1.4 && s.ratio >= 1 && s.shadows]]) {

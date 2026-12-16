@@ -308,7 +308,8 @@ panel.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); 
 cv.addEventListener('pointerdown', e => {
   const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   if (B.drop && Math.hypot(x - dropAt()[0], y - dropAt()[1]) < 38) { const c = claimDrop(S, B); sfx('coin'); banner(`إمدادات +${fmt(c)} ●`); return; }
-  finger = { id: e.pointerId, x, y };
+  if (!finger) finger = { id: e.pointerId, x, y };
+  if (B.phase === 'play') aimGun(); // now: a quick tap can end before the next frame
 });
 // Holding a finger on the field fires the wall gun at what is under it, and the army helps there.
 let finger = null;
@@ -316,7 +317,7 @@ addEventListener('pointermove', e => { if (finger && e.pointerId === finger.id) 
 const lift = e => { if (finger && e.pointerId === finger.id) finger = null; };
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 function aimGun() { // every frame, because the zombies walk under a finger that stays still
-  B.aim = finger && pickAt(finger.x, finger.y);
+  B.speed = speed; B.aim = finger && pickAt(finger.x, finger.y);
   if (B.aim) setFocus(B, B.aim.x);
   if (B.gunHeat > .4) S.tut.gun = 1; // knows how to shoot: hide the hint
 }
@@ -467,7 +468,7 @@ $('#spd').onclick = () => setSpeed(speed * 2);
 try { setSpeed(+localStorage.getItem('zombiewall.spd')); } catch {}
 $('#pause').innerHTML = icon('pause', 'II');
 $('#pause').onclick = () => overlay('<h2>إيقاف مؤقت</h2><button data-close="1">كمّل</button>');
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { finger = null; save(); } });
 
 // ---------------- loop ----------------
 let last = performance.now(), hudT = 0, slowT = 0;

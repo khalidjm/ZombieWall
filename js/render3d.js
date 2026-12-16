@@ -327,13 +327,13 @@ float k=n(vec2(atan(v.x,-v.z)*5.,y*38.))*.6+n(vec2(atan(v.x,-v.z)*13.,y*90.))*.4
   function drawFx3(dt, now) {
     for (let i = B.tr.length - 1; i >= 0; i--) {
       const t = B.tr[i];
-      if (!t.p && t.kind === 'gun') { t.p = muzzle3.clone(); t.q = gunNow.clone(); if (!t.hit) { t.q.x += rnd(-.3, .3); t.q.z += rnd(-.3, .3); } t.fresh = 1; gunShot(); }
+      if (!t.p && t.kind === 'gun') { t.q = gunNow.clone(); t.near = gunTop.getWorldPosition(V(0, 0, 0)).distanceTo(t.q) < GLEN * 1.12; t.p = t.near ? t.q : muzzle3.clone(); if (!t.hit) { t.q.x += rnd(-.3, .3); t.q.z += rnd(-.3, .3); } t.fresh = 1; gunShot(); }
       if (!t.p) { const z = lane(t.x, t.y); t.q = V(-t.x, t.y + .9, z); t.p = t.kind === 'drone' ? dronePos(now) : aimAt(t.k, t.q); t.fresh = 1; }
       t.t += dt; if (t.t > .1) { B.tr.splice(i, 1); continue; }
       const fade = 1 - t.t / .1;
       if (t.kind !== 'drone') { dab(glows, t.p.x, t.p.y, t.p.z, .85, t.kind === 'chain' ? SPARK : FIRE, fade); dab(glows, t.p.x, t.p.y, t.p.z, .34, HOT, fade); }
       if (t.fresh) { t.fresh = 0; if (t.kind === 'cone') { const n = t.snd === 'cone' ? 5 : 3; for (let k = 0; k < n; k++) { const d = t.q.clone().sub(t.p), v = rnd(2.4, 3.4); puff({ x: t.p.x, y: t.p.y, z: t.p.z, vx: d.x * v, vy: d.y * v, vz: d.z * v + rnd(-1, 1), c: FIRE, s0: .16, s1: .75, life: .34, a: .6, add: 1 }); } } else if (t.kind !== 'splash') puff({ x: t.q.x, y: t.q.y, z: t.q.z, vy: 1, c: t.hit === false ? DUST : GORE, s0: .12, s1: .4, life: .22, a: .7 }); }
-      if (t.kind === 'splash' || t.kind === 'cone' && t.snd === 'cone') continue;
+      if (t.near || t.kind === 'splash' || t.kind === 'cone' && t.snd === 'cone') continue;
       const far = t.p.clone().lerp(t.q, Math.min(1, .35 + t.t * 9)), from = t.p.clone().lerp(t.q, Math.max(0, t.t * 9 - .25));
       trail(from, far, t.kind === 'pierce' || t.kind === 'gun' ? .09 : .055, CT[t.kind] || [1, .85, .45], t.kind === 'pierce' ? .95 * fade + .1 : .9);
     }
