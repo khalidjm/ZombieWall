@@ -26,9 +26,10 @@ const wx = px => (WX - px) / Z; // screen x -> world x
 // What is under a finger: { x: metres from the wall, y: height, z: the zombie or null }, null on the wall.
 function pickAt(x, y) {
   let hit = null, best = 30;
-  for (const z of B.Z) { const e = Math.hypot(sx(zx(B, z)) - x, sy(zy(B, z) + .9) - y); if (e < best) { best = e; hit = z; } }
+  for (const z of B.Z) { if (!inView(B, z)) continue; const e = Math.hypot(sx(zx(B, z)) - x, sy(zy(B, z) + .9) - y); if (e < best) { best = e; hit = z; } }
   return hit ? { x: zx(B, hit), y: zy(B, hit), z: hit } : x < sx(0) ? { x: wx(x), y: 0, z: null } : null;
 }
+function sight() { return Z ? wx(0) - .3 : 99; } // metres from the wall that the screen shows
 function dropAt() { return [sx(B.drop.x), sy(B.drop.y) - 10]; } // supply crate on screen
 let G = ctx; // where shapes are drawn: the screen, or a cached layer
 function rr(x, y, w, h, r, c) { G.fillStyle = c; G.beginPath(); G.roundRect(x, y, w, h, r); G.fill(); }

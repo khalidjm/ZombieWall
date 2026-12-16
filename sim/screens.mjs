@@ -80,7 +80,7 @@ for (const [w, h] of [[440, 956], [390, 844], [375, 667], [844, 390], [667, 375]
     const real = Date.now, gems = S.gems; Date.now = () => real() + 30 * 3600e3;
     await new Promise(r => setTimeout(r, 6500));
     const r = { cash: S.cash, gems: S.gems - gems, popups: ov.classList.contains('on') + queue.length };
-    Date.now = real; S.lastT = real(); return r;
+    Date.now = real; S.lastT = real(); ensureDay(S, real()); return r; // the clock went back a day: settle its daily reward now, not in the middle of a later check
   });
   check(away.cash === 108000 && away.gems >= 10 && away.popups === 2, 'back from the background: pay once and daily reward ' + JSON.stringify(away));
 
@@ -133,13 +133,14 @@ for (const [w, h] of [[440, 956], [390, 844], [375, 667], [844, 390], [667, 375]
 }
 
 { // the offline copy: a server error must neither replace it nor be shown
-  const on = {}, puts = [], gone = []; let status = 503;
+  const on = {}, puts = [], gone = []; let status = 503, slow = false;
   const self = { clients: { claim() {} }, location: { origin: 'http://g' }, addEventListener: (k, f) => { on[k] = f; } };
-  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), { self, URL, Request, fetch: async () => new Response('net', { status }), caches: { open: async () => ({ put: (k, r) => puts.push(r.status) }), match: async () => new Response('cached'), keys: async () => ['zombiewall-v0', 'mitras-v36', 'rafidain-v8'], delete: async k => gone.push(k) } });
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), { self, URL, Request, setTimeout: f => setTimeout(f, 50), fetch: () => slow ? new Promise(() => {}) : Promise.resolve(new Response('net', { status })), caches: { open: async () => ({ put: (k, r) => puts.push(r.status) }), match: async () => new Response('cached'), keys: async () => ['zombiewall-v0', 'mitras-v36', 'rafidain-v8'], delete: async k => gone.push(k) } });
   const go = async () => { let r; on.fetch({ request: { method: 'GET', mode: 'navigate', url: 'http://g/' }, respondWith: x => { r = x; } }); const t = await (await r).text(); await new Promise(f => setTimeout(f)); return t; };
   check(await go() === 'cached' && !puts.length, 'server error: the saved copy opens and stays');
   status = 200;
   check(await go() === 'net' && puts.length === 1, 'good answer: shown and saved');
+  slow = true; check(await go() === 'cached', 'a network that never answers: the saved copy opens'); slow = false;
   let w; on.activate({ waitUntil: x => { w = x; } }); await w;
   check(gone.join() === 'zombiewall-v0', 'an update clears only this game, not others on the same site');
 }

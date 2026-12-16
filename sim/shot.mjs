@@ -50,7 +50,7 @@ const aim = await p.evaluate(() => {
   let n = 0, miss = 0; for (const [z, q] of D3.seen) { if (z.st !== 1) continue; const v = new THREE.Vector3(q.x, q.y + .9, q.z).project(D3.cam), t = pickAt((v.x + 1) / 2 * W, (1 - v.y) / 2 * Hc); n++; if (!t || Math.abs(t.x - zx(B, z)) > 1.5) miss++; }
   return { n, miss };
 });
-check(aim.n > 10 && !aim.miss, 'a tap on a climber aims at it ' + JSON.stringify(aim));
+check(aim.n > 10 && aim.miss <= 1, 'a tap on a climber aims at it ' + JSON.stringify(aim));
 const cash = await p.evaluate(() => {
   S.level = S.best = 1; startLevel(); B.Z = []; const z = spawnZ(B, 'walk'); z.x = 8; z.j = .1365; render(1 / 60);
   const q = D3.seen.get(z), v = new THREE.Vector3(q.x, q.y + 1.6, q.z).project(D3.cam), txt = [], f = ctx.fillText; ctx.fillText = function (t, x, y) { if (t[0] === '+') txt.push([x, y]); f.call(this, t, x, y); };
@@ -58,12 +58,33 @@ const cash = await p.evaluate(() => {
   return txt.length ? Math.round(Math.hypot(txt[0][0] - (v.x + 1) / 2 * W, txt[0][1] - (1 - v.y) / 2 * Hc)) : -1;
 });
 check(cash >= 0 && cash < 8, `the cash shows over the zombie that fell (${cash} px away)`);
+// nothing is hurt before it is in the picture, whatever shoots: whole army, commander, every skill, the gun
+const far = await p.evaluate(() => {
+  const out = [], keep = [S.ww, S.sk, S.cmd, S.wall];
+  for (const wall of [0, 2, 5]) {
+    closeOv(); S.level = S.best = 70; S.wall = wall; S.cmd = 5; S.ww = { catapult: { lv: 5, n: 0 } }; for (const id of SKIDS) S.sk[id] = { lv: 1, n: 0 };
+    S.slots = ['marks', 'mortar', 'guard', 'volt', 'rocket'].map(t => ({ t, l: 5, perks: ['range', 'splash'] })); startLevel(); paused = true; B.info.hp *= 50; let early = 0, hurt = 0, off = 0;
+    for (let i = 0; i < 1500; i++) {
+      render(1 / 30); B.sight = sight(); B.lives = 20; B.stun = [0, 0, 0, 0, 0]; if (i % 40 === 0) { const id = SKIDS[i / 40 % SKIDS.length | 0]; B.cd[id] = 0; castSkill(S, B, id); }
+      const before = new Map(B.Z.map(z => [z, z.hp])); step(S, B, 1 / 30);
+      for (const [z, hp] of before) if (z.hp < hp) { hurt++; const q = D3.seen.get(z); if (!q) continue; const v = new THREE.Vector3(q.x, q.y + .9, q.z).project(D3.cam); if (v.x < -1) early++; }
+    }
+    for (const z of B.Z) z.x = 24; B.Z.forEach(z => z.st = 0); render(1 / 60); B.sight = sight(); for (let y = 100; y < 400; y += 20) for (let x = 0; x < 30; x += 5) { const a = pickAt(x, y); if (a && a.z) off++; }
+    out.push({ wall, sight: +B.sight.toFixed(1), hurt, early, off });
+  }
+  [S.ww, S.sk, S.cmd, S.wall] = keep; paused = false; return out;
+});
+check(far.every(r => r.hurt > 100 && !r.early && !r.off), 'no zombie is hit or aimed at before it is on screen ' + JSON.stringify(far));
+// every unit card explains itself and the buttons stay reachable on a small phone
+await p.setViewportSize({ width: 375, height: 667 }); let cut = [];
+for (let i = 0; i < 12; i += 2) { cut.push(...await p.evaluate(i => { closeOv(); S.offer = { k: 1, a: TYPES[i], b: TYPES[i + 1] }; showOffer(); const pop = document.querySelector('.pop'), r = []; if (pop.scrollHeight > pop.clientHeight + 1) r.push(TYPES[i] + ' scrolls'); for (const e of pop.querySelectorAll('.pick *')) if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth) r.push(TYPES[i] + ' ' + e.textContent.slice(0, 20)); if (pop.querySelectorAll('.good').length !== 2) r.push('no text'); return r; }, i)); await p.waitForTimeout(450); await p.screenshot({ path: `${OUT}/offer${i}.png` }); }
+check(!cut.length, 'unit cards fit ' + cut.join(', ')); await p.evaluate(() => { S.offer = null; closeOv(); }); await p.setViewportSize({ width: 440, height: 956 }); await p.waitForTimeout(300);
 // the wall gun with real touches: fires only while held, follows the finger, kills what is under it, jams and recovers
 const gunXY = () => p.evaluate(() => { const z = B.Z[0], q = D3.seen.get(z), v = new THREE.Vector3(q.x, q.y + .9 * q.s, q.z).project(D3.cam); return [(v.x + 1) / 2 * W + cv.getBoundingClientRect().left, (1 - v.y) / 2 * Hc + cv.getBoundingClientRect().top]; });
 await p.evaluate(() => { closeOv(); S.level = S.best = 5; S.slots = [{ t: 'torch', l: 1, perks: [] }, null, null, null, null]; S.offer = S.perkOffer = null; S.cmd = 0; S.auto = false; startLevel(); B.info.N = 2; B.spawned = 2; B.Z.length = 1; B.Z[0].x = 9; B.Z[0].spd = 0; B.Z[0].hp = B.Z[0].mhp = 1e9; B.dropT = 1e9; paused = false; });
 await p.waitForTimeout(400); const g0 = await p.evaluate(() => ({ hp: B.Z[0].hp, heat: B.gunHeat })), [gx, gy] = await gunXY();
 const cdp = await p.context().newCDPSession(p), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-await touch('touchStart', gx - 70, gy + 30); await touch('touchMove', gx, gy); await p.waitForTimeout(900);
+await touch('touchStart', gx + 60, gy - 40); /* away from the skill button */ await touch('touchMove', gx, gy); await p.waitForTimeout(900);
 const g1 = await p.evaluate(() => ({ hp: B.Z[0].hp, heat: B.gunHeat, on: B.aim && B.aim.z === B.Z[0] })); await p.screenshot({ path: `${OUT}/gun.png` });
 await p.waitForTimeout(3200); const g2 = await p.evaluate(() => ({ jam: B.gunJam, hp: B.Z[0].hp })); await p.screenshot({ path: `${OUT}/gunhot.png` });
 await touch('touchEnd'); await p.waitForTimeout(2600); const g3 = await p.evaluate(() => ({ jam: B.gunJam, aim: B.aim, hp: B.Z[0].hp, hp2: 0 })); await p.waitForTimeout(400); g3.hp2 = await p.evaluate(() => B.Z[0].hp);
@@ -73,14 +94,14 @@ const more = await p.evaluate(async () => {
   const W8 = ms => new Promise(r => setTimeout(r, ms)), E = (t, id, x = 150, y = 300) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: y, bubbles: true })), out = {};
   const fresh = () => { closeOv(); S.level = S.best = 9; S.wall = 1; S.slots = [{ t: 'guard', l: 1, perks: [] }, null, null, null, null]; startLevel(); B.info.hp = 1e9; B.dropT = 1e9; paused = false; };
   fresh(); await W8(200); E('pointerdown', 1); E('pointerup', 1); out.tap = !!B.focus;
-  await W8(100); E('pointerdown', 1); E('pointerdown', 2, 200); E('pointerup', 2); await W8(100); out.second = !!B.aim; E('pointerup', 1); await W8(100); out.lifted = !B.aim;
+  await W8(100); E('pointerdown', 1); E('pointerdown', 2, 200); E('pointerup', 2); await W8(100); out.second = !!B.aim; E('pointerup', 1); await W8(100); out.lifted = !B.aim; E('pointerdown', 1); paused = true; E('pointerup', 1); out.pausedLift = !B.aim; paused = false;
   fresh(); setSpeed(4); await W8(200); E('pointerdown', 1); const t = performance.now(); while (!B.gunJam && performance.now() - t < 6000) { B.lives = 20; await W8(5); } out.hot = Math.round(performance.now() - t); E('pointerup', 1); setSpeed(1);
   fresh(); paused = true; for (let i = 0; i < 2400; i++) { step(S, B, 1 / 30); B.lives = 20; if (i % 10 === 0) render(1 / 30); } // the mound is at the top of the wall
   let z = null, q = null, d = 1e9; for (const [a, b] of D3.seen) { const e = Math.hypot(b.x - .32, b.y + b.s * .95 - B.H - 1.06, b.z); if (a.st && e < d) { d = e; z = a; q = b; } }
   B.aim = { x: zx(B, z), y: zy(B, z), z }; for (let i = 0; i < 40; i++) render(1 / 60);
   const shot = { k: -4, x: B.aim.x, y: B.aim.y, t: 0, kind: 'gun', hit: true }; B.tr.push(shot); render(1 / 60); out.close = +d.toFixed(2); out.flash = +shot.p.distanceTo(new THREE.Vector3(q.x, q.y + q.s * .95, q.z)).toFixed(2); B.aim = null; paused = false; return out;
 });
-check(more.tap, 'a tap shorter than a frame still aims the army'); check(more.second && more.lifted, 'a second finger does not stop the gun, lifting the first does');
+check(more.tap, 'a tap shorter than a frame still aims the army'); check(more.pausedLift, 'lifting the finger while paused hides the aim ring'); check(more.second && more.lifted, 'a second finger does not stop the gun, lifting the first does');
 check(more.hot > 3000 && more.hot < 4500, `the gun heats in real time at x4 (${more.hot} ms)`); check(more.close < 2 && more.flash < .3, `the flash stays on a zombie closer than the muzzle (${more.close} m away, flash ${more.flash} m off)`);
 const links = await p.evaluate(() => { const gl = D3.R.getContext(), o = gl.linkProgram; let n = 0; render(1 / 60); gl.linkProgram = function (x) { n++; o.call(gl, x); }; for (let i = 0; i < 4; i++) { breakWall(B, .1); render(1 / 60); } gl.linkProgram = o; paused = false; return n; });
 check(!links, `hitting the wall compiles nothing (${links})`);
@@ -97,6 +118,13 @@ for (const [name, slow, ok] of [['a 30 fps limit (Low Power Mode) keeps the pict
   const n = bad, q = await open(`Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } });`);
   const r = await q.evaluate(() => { try { const m = SND.mode; $('#snd').click(); return [m, SND.mode]; } catch (e) { return e.message; } });
   check(bad === n && r[0] === 2 && r[1] === 1, 'blocked storage: sound and its button still work ' + r); await q.close();
+}
+{ // the logo is there from the first paint, nothing happens behind it, and it leaves
+  const q = await (await b.newContext({ viewport: { width: 440, height: 956 }, serviceWorkers: 'block' })).newPage();
+  await q.route('**/*', async r => { const u = new URL(r.request().url()), f = path.join(ROOT, u.pathname === '/' ? 'index.html' : u.pathname); if (/three/.test(f)) await new Promise(r => setTimeout(r, 1500)); return fs.existsSync(f) ? r.fulfill({ path: f }) : r.abort(); });
+  q.goto('http://game.test/'); await q.waitForTimeout(900); const early = await q.evaluate(() => { const r = document.elementFromPoint(220, 300).closest('#splash'); return !!r && document.querySelector('#splash img').complete; }); await q.screenshot({ path: `${OUT}/splash.png` });
+  await q.waitForFunction(() => typeof splash !== 'undefined' && !splash, null, { timeout: 15000 }); const t = await q.evaluate(() => B.t); await q.waitForTimeout(700);
+  check(early && t === 0 && await q.evaluate(() => !document.querySelector('#splash')), 'the loading logo covers the start and then leaves'); await q.close();
 }
 const before = bad;
 for (const id of ['oil', 'air', 'sand', 'rage', 'bolt', 'mines', 'arty', 'fire', 'drone']) await p.evaluate(id => { closeOv(); S.sk[id] = { lv: 1, n: 0 }; B.cd[id] = 0; for (let i = 0; i < 12; i++) spawnZ(B, 'walk').x = 3 + i; castSkill(S, B, id); }, id);

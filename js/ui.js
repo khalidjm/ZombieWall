@@ -314,10 +314,10 @@ cv.addEventListener('pointerdown', e => {
 // Holding a finger on the field fires the wall gun at what is under it, and the army helps there.
 let finger = null;
 addEventListener('pointermove', e => { if (finger && e.pointerId === finger.id) { const r = cv.getBoundingClientRect(); finger.x = e.clientX - r.left; finger.y = e.clientY - r.top; } });
-const lift = e => { if (finger && e.pointerId === finger.id) finger = null; };
+const lift = e => { if (finger && e.pointerId === finger.id) finger = B.aim = null; }; // aim too: no frame clears it while paused
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 function aimGun() { // every frame, because the zombies walk under a finger that stays still
-  B.speed = speed; B.aim = finger && pickAt(finger.x, finger.y);
+  B.sight = sight(); B.speed = speed; B.aim = finger && pickAt(finger.x, finger.y);
   if (B.aim) setFocus(B, B.aim.x);
   if (B.gunHeat > .4) S.tut.gun = 1; // knows how to shoot: hide the hint
 }
@@ -332,10 +332,16 @@ function closeOv() {
   ov.classList.remove('on'); ov.innerHTML = ''; paused = false;
   if (queue.length) overlay(...queue.shift()); else setTimeout(showPerk, 60);
 }
+// What a unit is like, from its real numbers: power, reach, how many it hits, birds, what it is good and bad at.
+function unitFacts(t) {
+  const u = UT[t], bar = (n, v, max) => `<span>${n}<i class="meter"><i style="width:${Math.min(1, v / max) * 100}%"></i></i></span>`;
+  const many = u.r ? 'مجموعة' : u.pierce || u.targets || u.jumps || 1;
+  return `${u.d}<span class="facts">${bar('الضرر', u.dps, 12)}${bar('المدى', u.range, 26)}${bar('سرعة الرمي', Math.sqrt(u.rate), Math.sqrt(7))}<span>يصيب مرة وحدة<b>${many}</b></span><span>يصيد الطيور<b>${u.air ? 'نعم' : 'لا'}</b></span></span><span class="good">قوي: ${u.good}</span><span class="weak">ضعيف: ${u.weak}</span>`;
+}
 const pickCard = (icon, bg, name, desc, data) => `<div class="pick">${ic(icon, bg)}<b>${name}</b><small>${desc}</small><button ${data}>اختار</button></div>`;
 function showOffer() {
   const o = S.offer; if (!o) return;
-  const c = t => pickCard(icon(t, UT[t].n[0]), UT[t].c, UT[t].n, UT[t].d, `data-pick="${t}"`);
+  const c = t => pickCard(icon(t, UT[t].n[0]), UT[t].c, UT[t].n, unitFacts(t), `data-pick="${t}"`);
   overlay(`<h2>وحدة جديدة</h2><p>اختار وحدة للمكان ${o.k + 1}</p><div class="picks">${c(o.a)}${o.b ? c(o.b) : ''}</div>`);
 }
 function showPerk() {
@@ -471,11 +477,11 @@ $('#pause').onclick = () => overlay('<h2>إيقاف مؤقت</h2><button data-cl
 document.addEventListener('visibilitychange', () => { if (document.hidden) { finger = null; save(); } });
 
 // ---------------- loop ----------------
-let last = performance.now(), hudT = 0, slowT = 0;
+let splash = $('#splash'), last = performance.now(), hudT = 0, slowT = 0;
 function loop(now) {
   requestAnimationFrame(loop); // first, so one bad frame can never stop the game for good
   const real = Math.min(.05, (now - last) / 1000); last = now;
-  if (!paused && B.phase === 'play') {
+  if (!paused && !splash && B.phase === 'play') {
     const n = speed * 2, dt = real * speed / n; aimGun();
     for (let i = 0; i < n; i++) step(S, B, dt);
     while (B.ev.length) {
@@ -495,7 +501,8 @@ function loop(now) {
     }
     if ((B.phase === 'won' || B.phase === 'lost') && !endPending) { endPending = true; B.aim = null; setTimeout(onEnd, 500); }
   }
-  render(paused ? 0 : real * speed);
+  render(paused || splash ? 0 : real * speed);
+  if (splash && now > 1200) { const el = splash; splash = null; el.classList.add('off'); setTimeout(() => el.remove(), 500); } // the first picture is ready; stay a moment so the logo does not just flash
   if ((hudT += real) > .15) { hudT = 0; hud(); drawPanel(); }
   if ((slowT += real) > 1) {
     slowT = 0;
@@ -527,5 +534,5 @@ dailyReward();
 showUnlocks(grantUnlocks(S));
 if (S.offer) showOffer(); else showPerk();
 save();
-requestAnimationFrame(loop);
+requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(loop))); // the first 3D frame is slow: let the logo reach the screen before it
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');

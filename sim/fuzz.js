@@ -40,6 +40,7 @@ for (let round = 0; round < 1500; round++) {
     const kind = Math.random() < .8 ? 'camp' : pick(['endless', 'mega']);
     const B = kind === 'camp' ? newBattle(S) : kind === 'endless' ? newEndless(S) : newMega(S);
     stats[kind]++;
+    B.sight = pick([8, 11, 20, 99]);
     let t = 0;
     while ((B.phase === 'play' || B.phase === 'pick') && t < 400) {
       if (B.phase === 'pick') { pickEndless(S, B, pick(B.picks).id); B.phase = 'play'; }

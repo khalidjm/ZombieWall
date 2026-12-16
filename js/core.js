@@ -56,18 +56,18 @@ function levelInfo(L) {
 
 // ---------------- army ----------------
 const UT = {
-  guard:     { n: 'حارس', d: 'طلقات ثابتة، يصيد اللي فوق الكومة والطيور', c: '#e8c26a', dps: 10, range: 15, min: 0, rate: 1.4, kind: 'tip', air: 1, cost: 5, snd: 'tip', perks: ['crit', 'pile', 'giant', 'cash'] },
-  gunner:    { n: 'رشّاش', d: 'رمي سريع على الأقرب', c: '#e98a4a', dps: 9, range: 9, min: 0, rate: 7, kind: 'near', air: 1, cost: 5, snd: 'near', perks: ['crit', 'range', 'power', 'pile'] },
-  marks:     { n: 'قنّاص', d: 'طلقة تخترق 6 زومبي', c: '#9fd0ff', dps: 11, range: 24, min: 0, rate: .6, kind: 'pierce', pierce: 6, air: 1, cost: 6, snd: 'pierce', perks: ['giant', 'splash', 'crit', 'range'] },
-  bomber:    { n: 'قاذف', d: 'قنابل على التجمعات البعيدة', c: '#c58bff', dps: 7, range: 19, min: 4, rate: .55, kind: 'splash', r: 1.8, cost: 6, snd: 'splash', perks: ['splash', 'giant', 'cash', 'power'] },
-  torch:     { n: 'شعلة', d: 'نار قريبة تحرق 6 مرة وحدة، قوية على الكومة', c: '#ff6a3a', dps: 8, range: 4.5, min: 0, rate: 5, kind: 'cone', targets: 6, pileX: 1.5, cost: 6, snd: 'cone', perks: ['pile', 'splash', 'range', 'cash'] },
-  grenadier: { n: 'رامي قنابل', d: 'قنابل يدوية على اللي قرب السور', c: '#7fc06a', dps: 8, range: 8, min: 0, rate: .9, kind: 'splash', r: 1.4, cost: 6, snd: 'nade', perks: ['splash', 'pile', 'crit', 'power'] },
-  rocket:    { n: 'صاروخي', d: 'صاروخ ثقيل، يضرب الطيور، ×3 على العمالقة', c: '#d0d4dc', dps: 9, range: 22, min: 2, rate: .3, kind: 'splash', r: 2.2, air: 1, giantX: 3, cost: 7, snd: 'rocket', perks: ['giant', 'splash', 'power', 'crit'] },
-  shotgun:   { n: 'بندقية صيد', d: 'رشّة قريبة تصيب 4 مرة وحدة', c: '#c9925a', dps: 9, range: 6, min: 0, rate: 1.6, kind: 'cone', targets: 4, cost: 6, snd: 'shotgun', perks: ['crit', 'pile', 'range', 'air'] },
-  volt:      { n: 'كهربائي', d: 'شرارة تقفز بين 4 زومبي قريبين من بعض', c: '#7ad8e8', dps: 9, range: 12, min: 0, rate: 1.1, kind: 'chain', jumps: 4, air: 1, cost: 7, snd: 'volt', perks: ['splash', 'crit', 'power', 'range'] },
-  net:       { n: 'رامي شباك', d: 'شبكة تلزم الزومبي الماشين وتبطّئهم 50% لـ 3 ثواني', c: '#c8b080', dps: 5, range: 13, min: 0, rate: .8, kind: 'net', r: 1.4, cost: 6, snd: 'net', perks: ['splash', 'range', 'cash', 'power'] },
-  mortar:    { n: 'هاون', d: 'قذائف لأبعد الساحة على مساحة واسعة، ما يضرب القريب', c: '#8fa070', dps: 8, range: 26, min: 7, rate: .25, kind: 'splash', r: 2.8, cost: 7, snd: 'mortar', perks: ['splash', 'giant', 'power', 'crit'] },
-  dushka:    { n: 'دوشكا', d: 'رشّاش ثقيل يصيد الطيور أول، ضرر ×3 عليها', c: '#b0b8a0', dps: 12, range: 15, min: 0, rate: 4, kind: 'near', airX: 3, air: 1, cost: 7, snd: 'dushka', perks: ['crit', 'range', 'power', 'giant'] },
+  guard:     { n: 'حارس', d: 'طلقات ثابتة، يصيد اللي فوق الكومة والطيور', good: 'اللي وصلوا فوق الكومة والطيور', weak: 'التجمعات الكبيرة', c: '#e8c26a', dps: 10, range: 15, min: 0, rate: 1.4, kind: 'tip', air: 1, cost: 5, snd: 'tip', perks: ['crit', 'pile', 'giant', 'cash'] },
+  gunner:    { n: 'رشّاش', d: 'رمي سريع على الأقرب', good: 'اللي يقربون من السور والطيور', weak: 'البعيدين والتجمعات الكبيرة', c: '#e98a4a', dps: 9, range: 9, min: 0, rate: 7, kind: 'near', air: 1, cost: 5, snd: 'near', perks: ['crit', 'range', 'power', 'pile'] },
+  marks:     { n: 'قنّاص', d: 'طلقة تخترق 6 زومبي', good: 'الزومبي المصفوفين ورا بعض والطيور', weak: 'رميه بطيء', c: '#9fd0ff', dps: 11, range: 24, min: 0, rate: .6, kind: 'pierce', pierce: 6, air: 1, cost: 6, snd: 'pierce', perks: ['giant', 'splash', 'crit', 'range'] },
+  bomber:    { n: 'قاذف', d: 'قنابل على التجمعات البعيدة', good: 'التجمعات البعيدة', weak: 'اللي لازكين بالسور والطيور', c: '#c58bff', dps: 7, range: 19, min: 4, rate: .55, kind: 'splash', r: 1.8, cost: 6, snd: 'splash', perks: ['splash', 'giant', 'cash', 'power'] },
+  torch:     { n: 'شعلة', d: 'نار قريبة تحرق 6 مرة وحدة، قوية على الكومة', good: 'الكومة، ضرر ×1.5 عليها', weak: 'البعيدين والطيور والمدرّع', c: '#ff6a3a', dps: 8, range: 4.5, min: 0, rate: 5, kind: 'cone', targets: 6, pileX: 1.5, cost: 6, snd: 'cone', perks: ['pile', 'splash', 'range', 'cash'] },
+  grenadier: { n: 'رامي قنابل', d: 'قنابل يدوية على اللي قرب السور', good: 'التجمعات قرب السور', weak: 'البعيدين والطيور والمدرّع', c: '#7fc06a', dps: 8, range: 8, min: 0, rate: .9, kind: 'splash', r: 1.4, cost: 6, snd: 'nade', perks: ['splash', 'pile', 'crit', 'power'] },
+  rocket:    { n: 'صاروخي', d: 'صاروخ ثقيل، يضرب الطيور، ×3 على العمالقة', good: 'العمالقة والتجمعات', weak: 'رميه كلش بطيء', c: '#d0d4dc', dps: 9, range: 22, min: 2, rate: .3, kind: 'splash', r: 2.2, air: 1, giantX: 3, cost: 7, snd: 'rocket', perks: ['giant', 'splash', 'power', 'crit'] },
+  shotgun:   { n: 'بندقية صيد', d: 'رشّة قريبة تصيب 4 مرة وحدة', good: 'المجموعات الصغيرة قرب السور', weak: 'البعيدين والطيور', c: '#c9925a', dps: 9, range: 6, min: 0, rate: 1.6, kind: 'cone', targets: 4, cost: 6, snd: 'shotgun', perks: ['crit', 'pile', 'range', 'air'] },
+  volt:      { n: 'كهربائي', d: 'شرارة تقفز بين 4 زومبي قريبين من بعض', good: 'الزومبي المتقاربين والطيور', weak: 'الزومبي المتفرقين', c: '#7ad8e8', dps: 9, range: 12, min: 0, rate: 1.1, kind: 'chain', jumps: 4, air: 1, cost: 7, snd: 'volt', perks: ['splash', 'crit', 'power', 'range'] },
+  net:       { n: 'رامي شباك', d: 'شبكة تلزم الزومبي الماشين وتبطّئهم 50% لـ 3 ثواني', good: 'تأخير الهجمة حتى يلحك باقي جيشك', weak: 'ضرره قليل وما يصيد الطيور', c: '#c8b080', dps: 5, range: 13, min: 0, rate: .8, kind: 'net', r: 1.4, cost: 6, snd: 'net', perks: ['splash', 'range', 'cash', 'power'] },
+  mortar:    { n: 'هاون', d: 'قذائف لأبعد الساحة على مساحة واسعة، ما يضرب القريب', good: 'التجمعات الكبيرة البعيدة، وأحسن مع سور عالي', weak: 'القريبين والطيور', c: '#8fa070', dps: 8, range: 26, min: 7, rate: .25, kind: 'splash', r: 2.8, cost: 7, snd: 'mortar', perks: ['splash', 'giant', 'power', 'crit'] },
+  dushka:    { n: 'دوشكا', d: 'رشّاش ثقيل يصيد الطيور أول، ضرر ×3 عليها', good: 'الطيور والأهداف المفردة', weak: 'التجمعات الكبيرة', c: '#b0b8a0', dps: 12, range: 15, min: 0, rate: 4, kind: 'near', airX: 3, air: 1, cost: 7, snd: 'dushka', perks: ['crit', 'range', 'power', 'giant'] },
 };
 const TYPES = Object.keys(UT);
 const PERKS = {
@@ -508,7 +508,7 @@ const ZT = {
   heavy:    { n: 'ثقيل', hp: 3, spd: [.7, .9], cash: 3, w: 2, climb: .08, sz: 1.3 },
   jumper:   { n: 'القافز', d: 'يتسلق بسرعة', hp: .9, spd: [1.6, 2], cash: 1.5, w: 1, climb: .32, sz: .95 },
   armor:    { n: 'المدرّع', d: 'ياخذ نص ضرر الانفجارات والنار', hp: 2, spd: [.9, 1.1], cash: 2, w: 1.4, climb: .1, sz: 1.1, armor: .5 },
-  crow:     { n: 'الغراب', d: 'يطير فوق السور، بس الحارس والرشّاش والقنّاص والصاروخي يصيدونه', hp: .6, spd: [2.4, 3], cash: 1.5, w: 0, climb: 0, sz: .8, air: 1 },
+  crow:     { n: 'الغراب', d: 'يطير فوق السور، بس اللي مكتوب عنده «يصيد الطيور: نعم» يصيبه', hp: .6, spd: [2.4, 3], cash: 1.5, w: 0, climb: 0, sz: .8, air: 1 },
   gas:      { n: 'حامل الوقود', d: 'ينفجر من يموت ويأذي اللي حوله', hp: 1.2, spd: [1, 1.2], cash: 2, w: 1, climb: .12, sz: 1.05, gas: 1 },
   screamer: { n: 'الصارخ', d: 'يسرّع الزومبي اللي حوله', hp: 1.5, spd: [.9, 1.1], cash: 2, w: 1, climb: .1, sz: 1, scream: 1 },
   kami:     { n: 'الانتحاري', d: 'ينفجر بالسور ويوطّيه لآخر المعركة', hp: .8, spd: [2.6, 3], cash: 2, w: 0, climb: 0, sz: .95, kami: 1 },
@@ -524,7 +524,7 @@ function baseBattle(S, info, lives) {
     Z: [], shells: [], acc: [], spawnAcc: 0, overAcc: 0, h: 0, toe: 0, phase: 'play', endT: 0, cash: 0,
     giantAt: [], ev: [], fx: [], tr: [], cd: {}, rage: 0, slow: 0, roar: 0, fireT: 0, drone: 0, mines: [], timed: [],
     stun: [0, 0, 0, 0, 0], focus: null, drop: null, dropT: 45, buffs: { dmg: 0, slow: 0, cool: 0, crit: 0, wall: 0 },
-    aim: null, speed: 1, gunAcc: 1, gunHeat: 0, gunJam: false, cmdAcc: 0, stakeAcc: 0, catT: 3, droneAcc: 0, blasts: [], wave: 0, pts: 0, megaDmg: 0, heat: info.mode !== 'camp' ? 1 : info.boss ? S.heat ** HEAT.boss : S.heat, rush: 0, lull: 0, peak: 0, perfect: true, dps: armyDps(S),
+    sight: 99, /* metres from the wall that the screen shows, set by the UI every frame */ aim: null, speed: 1, gunAcc: 1, gunHeat: 0, gunJam: false, cmdAcc: 0, stakeAcc: 0, catT: 3, droneAcc: 0, blasts: [], wave: 0, pts: 0, megaDmg: 0, heat: info.mode !== 'camp' ? 1 : info.boss ? S.heat ** HEAT.boss : S.heat, rush: 0, lull: 0, peak: 0, perfect: true, dps: armyDps(S),
   };
 }
 function initCooldowns(S, B) { for (const id of SKIDS) B.cd[id] = skCd(S, B, id) / 2; } // all of them, so swapping skills mid-battle skips no wait
@@ -602,6 +602,7 @@ function pickType(info) {
   return 'walk';
 }
 const isAir = z => !!ZT[z.t].air;
+const inView = (B, z) => zx(B, z) <= B.sight; // nothing is aimed at or hurt before the player can see it
 const zx = (B, z) => z.st === 0 ? z.x : B.toe * (1 - z.a) + .15;
 const zy = (B, z) => isAir(z) ? z.fy : z.st === 0 ? 0 : Math.max(B.h * z.a, z.wh || 0); // wh: height reached on the bare wall
 const battleM = B => (B.rage > 0 ? 2 : 1) * (1 + B.buffs.dmg);
@@ -609,7 +610,7 @@ const critChance = (S, B) => .02 * prM(S, 'crit') + B.buffs.crit;
 
 // k: slot index, -1 skill/other, -2 commander. area: splash or flame (armor halves it).
 function hit(S, B, z, d, k, area) {
-  if (z.dead) return;
+  if (z.dead || !inView(B, z)) return;
   if (area && ZT[z.t].armor) d *= ZT[z.t].armor;
   z.hp -= d; z.fl = .08;
   if (z.boss) { B.megaDmg += Math.min(d, z.hp + d); if (z.hp <= 0) { z.dead = true; B.megaKill = true; } return; }
@@ -648,7 +649,7 @@ function canHit(s, z) { return !isAir(z) || UT[s.t].air || has(s, 'air'); }
 function inRange(S, B, k) {
   const s = S.slots[k], ut = UT[s.t], range = ut.range * (has(s, 'range') ? 1.35 : 1), out = [];
   for (const z of B.Z) {
-    if (z.dead || !canHit(s, z)) continue;
+    if (z.dead || !inView(B, z) || !canHit(s, z)) continue;
     const x = zx(B, z);
     if (x <= range && x >= ut.min) out.push(z);
   }
@@ -692,7 +693,7 @@ function fire(S, B, k, dmg) {
     for (let n = Math.round(ut.jumps * sp); cur && n > 0; n--) {
       cur.zap = 1; pts.push([zx(B, cur), zy(B, cur)]); hit(S, B, cur, dmgTo(S, B, k, cur, d), k); d *= .8;
       let nx = null, best = 3.5;
-      for (const z of B.Z) { if (z.dead || z.zap) continue; const g = Math.hypot(zx(B, z) - zx(B, cur), zy(B, z) - zy(B, cur)); if (g < best) { best = g; nx = z; } }
+      for (const z of B.Z) { if (z.dead || z.zap || !inView(B, z)) continue; const g = Math.hypot(zx(B, z) - zx(B, cur), zy(B, z) - zy(B, cur)); if (g < best) { best = g; nx = z; } }
       cur = nx;
     }
     for (const z of B.Z) z.zap = 0;
@@ -712,19 +713,19 @@ function castSkill(S, B, id) {
   B.cd[id] = skCd(S, B, id);
   track(S, 'skills');
   if (id === 'oil') { for (const z of B.Z) if (!z.dead && z.st === 1 && !isAir(z)) hit(S, B, z, hp * 2.2 * m, -1, true); B.fx.push({ oil: 1, t: 0 }); }
-  if (id === 'air') { for (let i = 0; i < 6; i++) B.timed.push({ t: .3 + i * .16, x: 2 + i * 3, y: 0, r: 2.5, d: hp * 3.5 * m }); B.fx.push({ plane: 1, t: 0 }); }
+  if (id === 'air') { for (let i = 0; i < 6; i++) B.timed.push({ t: .3 + i * .16, x: 2 + i * Math.min(3, (B.sight - 2) / 5), y: 0, r: 2.5, d: hp * 3.5 * m }); B.fx.push({ plane: 1, t: 0 }); }
   if (id === 'sand') B.slow = 7 + .5 * (lv - 1);
   if (id === 'rage') B.rage = 8 + .3 * (lv - 1);
   if (id === 'bolt') {
-    const pts = [], list = B.Z.filter(z => !z.dead).sort((a, b) => zx(B, a) - zx(B, b)).slice(0, 12 + lv);
+    const pts = [], list = B.Z.filter(z => !z.dead && inView(B, z)).sort((a, b) => zx(B, a) - zx(B, b)).slice(0, 12 + lv);
     for (const z of list) { pts.push([zx(B, z), zy(B, z)]); hit(S, B, z, hp * 3.5 * m, -1); }
     B.fx.push({ bolt: pts, t: 0 });
   }
-  if (id === 'mines') { B.mines = []; for (let i = 0; i < 8; i++) B.mines.push({ x: 3 + i * 1.4 + Math.random() * .6, d: hp * 5 * m, t: 20 }); }
+  if (id === 'mines') { B.mines = []; for (let i = 0; i < 8; i++) B.mines.push({ x: 3 + i * Math.min(1.4, (B.sight - 4) / 7) + Math.random() * .6, d: hp * 5 * m, t: 20 }); }
   if (id === 'arty') for (let i = 0; i < 14; i++) {
-    const w = B.Z.filter(z => !z.dead && z.st === 0 && !isAir(z));
+    const w = B.Z.filter(z => !z.dead && z.st === 0 && !isAir(z) && inView(B, z));
     const z = w[Math.floor(Math.random() * w.length)];
-    B.timed.push({ t: .4 + i * .25, x: z ? z.x - z.spd * (.4 + i * .25) : 4 + Math.random() * 14, y: 0, r: 1.8, d: hp * 2.5 * m, whistle: 1 });
+    B.timed.push({ t: .4 + i * .25, x: z ? z.x - z.spd * (.4 + i * .25) : 4 + Math.random() * Math.min(14, B.sight - 4), y: 0, r: 1.8, d: hp * 2.5 * m, whistle: 1 });
   }
   if (id === 'fire') { B.fireT = 6; B.fireD = hp * 1.2 * m; }
   if (id === 'drone') { B.drone = 10; B.droneD = hp * .6 * m; }
@@ -742,7 +743,7 @@ function autoWant(B, id, alive, giant) {
 }
 function autoCast(S, B) {
   let alive = 0, giant = false;
-  for (const z of B.Z) if (!z.dead) { alive++; if (z.t === 'giant') giant = true; }
+  for (const z of B.Z) if (!z.dead && inView(B, z)) { alive++; if (z.t === 'giant') giant = true; }
   for (let i = 0; i < skSlots(S); i++) { const id = S.skEq[i]; if (id && (B.cd[id] || 0) <= 0 && autoWant(B, id, alive, giant)) castSkill(S, B, id); }
 }
 
@@ -792,7 +793,7 @@ function step(S, B, dt) {
     if (z.dead) continue;
     z.fl = Math.max(0, z.fl - dt);
     const zt = ZT[z.t];
-    if (z.boss) { if (z.x > 5) z.x -= z.spd * walkM * dt; z.ph += dt * 2; continue; }
+    if (z.boss) { z.x = Math.min(z.x, B.sight + 1); /* no waiting: the 60 seconds are running */ if (z.x > 5) z.x -= z.spd * walkM * dt; z.ph += dt * 2; continue; }
     if (z.st === 0) {
       let m = walkM;
       if (z.net > 0) { z.net -= dt; m *= .5; }
@@ -824,7 +825,7 @@ function step(S, B, dt) {
       }
     }
     // giant abilities
-    if (zt.giant && z.x < 16) {
+    if (zt.giant && z.x < 16 && inView(B, z)) {
       if ((z.abT -= dt) <= 0) {
         z.abT = 7;
         z.ab ^= 1;
@@ -863,7 +864,7 @@ function step(S, B, dt) {
     B.cmdAcc += dt * 3;
     while (B.cmdAcc >= 1) {
       B.cmdAcc--;
-      const list = B.Z.filter(z => !z.dead && zx(B, z) < 22);
+      const list = B.Z.filter(z => !z.dead && zx(B, z) < 22 && inView(B, z));
       if (!list.length) { B.cmdAcc = 0; break; }
       const t = nearFocus(B, list) || nearest(B, list);
       hit(S, B, t, dmgTo(S, B, -2, t, B.dps * cmdShare(S) * dmgM / 3), -2);
@@ -901,7 +902,7 @@ function step(S, B, dt) {
   const cat = wwLv(S, 'catapult');
   if (cat && (B.catT -= dt) <= 0) {
     B.catT = 3;
-    const far = B.Z.filter(z => !z.dead && z.st === 0 && !isAir(z) && z.x > 7 && z.x < 22);
+    const far = B.Z.filter(z => !z.dead && z.st === 0 && !isAir(z) && z.x > 7 && z.x < 22 && inView(B, z));
     if (far.length) { const z = far[Math.floor(Math.random() * far.length)]; B.shells.push({ x: z.x - z.spd, y: 0, t: 1, T: 1, dmg: B.dps * .08 * cat * 3 * dmgM, r: 2.5, k: -1, rock: 1 }); }
   }
   // ongoing skills
@@ -910,7 +911,7 @@ function step(S, B, dt) {
     B.droneAcc += dt * 6;
     while (B.droneAcc >= 1) {
       B.droneAcc--;
-      const list = B.Z.filter(z => !z.dead);
+      const list = B.Z.filter(z => !z.dead && inView(B, z));
       if (!list.length) break;
       const z = list[Math.floor(Math.random() * list.length)];
       hit(S, B, z, B.droneD, -1);
@@ -942,7 +943,7 @@ function step(S, B, dt) {
 
   // supply drop drifting down
   if (B.mode === 'camp') {
-    if (!B.drop && (B.dropT -= dt) <= 0) { B.drop = { x: 6 + Math.random() * 10, y: B.H + 6, t: 14 }; B.dropT = 90; }
+    if (!B.drop && (B.dropT -= dt) <= 0) { B.drop = { x: 6 + Math.random() * Math.min(10, B.sight - 7), y: B.H + 6, t: 14 }; B.dropT = 90; }
     if (B.drop) { B.drop.y = Math.max(0, B.drop.y - dt * .9); if ((B.drop.t -= dt) <= 0) B.drop = null; }
   }
   if (S.auto && unlocked(S, 'auto')) autoCast(S, B);

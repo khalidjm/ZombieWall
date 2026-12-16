@@ -447,10 +447,16 @@ float k=n(vec2(atan(v.x,-v.z)*5.,y*38.))*.6+n(vec2(atan(v.x,-v.z)*13.,y*90.))*.4
   resize = () => { size2d(); w = W; h = Hc; if (!w || !h) return; R.setPixelRatio(ratio); R.setSize(w, h, false); };
   removeEventListener('resize', size2d); addEventListener('resize', () => resize());
   dropAt = () => { const p = toPx(V(-B.drop.x, B.drop.y + .5, 1.5)); return p; };
+  const clip = new T.Matrix4();
+  sight = () => { // where the left edge of the screen crosses the farthest lane, for a walker's chest and the highest crow: whatever lane it is in, it is in the picture by then
+    if (!last) return 99;
+    const e = clip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements, at = i => e[i] + e[i + 3]; // clip x = -w
+    return Math.min(...[.9, 7.5].map(y => (at(4) * y - at(8) * LANE + at(12)) / at(0))) - .6;
+  };
   const ray = new T.Raycaster(), plane = new T.Plane(V(0, 1, 0), 0), hitP = V(0, 0, 0);
   pickAt = (x, y) => {
     let hit = null, best = 1; // a zombie under the finger first: one up on the pile stands in front of the wall, not over ground
-    for (const [z, p] of last === B ? seen : []) { const [a, b] = toPx(V(p.x, p.y + p.s * .9, p.z)), [, c] = toPx(V(p.x, p.y, p.z)), e = Math.hypot(a - x, b - y) / Math.max(28, Math.abs(c - b)); if (e < best) { best = e; hit = z; } }
+    for (const [z, p] of last === B ? seen : []) { if (!inView(B, z)) continue; const [a, b] = toPx(V(p.x, p.y + p.s * .9, p.z)), [, c] = toPx(V(p.x, p.y, p.z)), e = Math.hypot(a - x, b - y) / Math.max(28, Math.abs(c - b)); if (e < best) { best = e; hit = z; } }
     if (hit) return { x: zx(B, hit), y: zy(B, hit), z: hit };
     ray.setFromCamera(new T.Vector2(x / w * 2 - 1, 1 - y / h * 2), cam); const p = ray.ray.intersectPlane(plane, hitP); return p && p.x < .5 ? { x: Math.min(FIELD, Math.max(0, -p.x)), y: 0, z: null, p: p.clone() } : null;
   };
