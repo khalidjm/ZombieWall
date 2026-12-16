@@ -1,0 +1,89 @@
+// Screenshots and speed of the 3D battle. Usage: node sim/shot.mjs <out folder> [cities [wall upgrades]]
+import { createRequire } from 'module'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { fileURLToPath } from 'url';
+const { chromium } = createRequire(process.env.PLAYWRIGHT_FROM || os.homedir() + '/.claude/skills/teardown/package.json')('playwright');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), OUT = process.argv[2];
+const b = await chromium.launch({ args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-webgl'] });
+let bad = 0; const check = (ok, n) => { if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', n); };
+async function open(init) {
+  const p = await (await b.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
+  p.on('pageerror', e => { bad++; console.log('ERROR', e.message); }); p.on('console', m => { if (/error|warn/i.test(m.type())) { bad++; console.log(m.type(), m.text().slice(0, 600)); } });
+  if (init) await p.addInitScript(init);
+  await p.route('**/*', r => { const u = new URL(r.request().url()), f = path.join(ROOT, u.pathname === '/' ? 'index.html' : u.pathname); return u.host === 'game.test' && fs.existsSync(f) ? r.fulfill({ path: f }) : r.abort(); });
+  await p.goto('http://game.test/'); await p.waitForTimeout(3500); return p;
+}
+const p = await open();
+if (process.argv[3] === 'cities') {
+  const WALL = +process.argv[4] || 0;
+  const geo = [];
+  for (let c = 1; c <= 17; c++) { // 17 is the first city again, on the second lap
+    const r = await p.evaluate(async ([c, WALL]) => {
+      let L = 1; while (locate(L).c < c) L++;
+      S.level = S.best = L + 2; S.slots = ['guard', 'gunner', 'marks'].map(t => ({ t, l: 21, perks: [] })).concat(null, null); S.offer = S.perkOffer = null; S.wall = WALL; closeOv(); startLevel(); B.info.hp *= 4;
+      for (let i = 0; i < 420; i++) { step(S, B, 1 / 30); B.lives = 20; }
+      const t = performance.now(); render(1 / 60); const ms = performance.now() - t; await new Promise(r => setTimeout(r, 900)); document.querySelector('#banner').classList.remove('on'); await new Promise(r => setTimeout(r, 400));
+      return { city: cityInfo(c).name, build: Math.round(ms), tris: D3.R.info.render.triangles, calls: D3.R.info.render.calls, geo: D3.R.info.memory.geometries };
+    }, [c, WALL]);
+    geo.push(r.geo); console.log(c, JSON.stringify(r)); await p.screenshot({ path: `${OUT}/city${String(c).padStart(2, '0')}.png`, clip: { x: 0, y: 0, width: 440, height: 410 } });
+  }
+  check(geo[16] <= Math.max(...geo.slice(0, 4)) + 12, 'old cities are freed'); check(!bad, 'all cities draw without errors');
+  await b.close(); process.exit(bad ? 1 : 0);
+}
+const scenes = {
+  start: () => { closeOv(); S.level = S.best = 1; startLevel(); for (let i = 0; i < 240; i++) step(S, B, 1 / 30); },
+  army: () => { S.slots = ['guard', 'gunner', 'marks', 'torch', 'bomber'].map(t => ({ t, l: 22, perks: [] })); S.cmd = 1; S.wall = 1; S.level = S.best = 9; startLevel(); B.info.hp *= 900; for (let i = 0; i < 700; i++) { step(S, B, 1 / 30); B.lives = 20; } },
+  giant: () => { S.level = S.best = 10; S.wall = 2; startLevel(); B.info.hp *= 400; for (let i = 0; i < 300; i++) step(S, B, 1 / 30); const g = spawnZ(B, 'giant'); g.x = 7; B.lives = 20; },
+  later: () => { S.slots = ['rocket', 'dushka', 'mortar', 'volt', 'shotgun'].map(t => ({ t, l: 30, perks: [] })); S.level = S.best = 150; S.wall = 3; startLevel(); B.info.hp *= 60; for (let i = 0; i < 900; i++) { step(S, B, 1 / 30); B.lives = 20; } },
+};
+for (const [name, f] of Object.entries(scenes)) {
+  await p.evaluate(f); await p.waitForTimeout(name === 'giant' ? 900 : 4200);
+  await p.screenshot({ path: `${OUT}/${name}.png` });
+  const r = await p.evaluate(async () => { const t = []; let a = performance.now(); for (let i = 0; i < 60; i++) { await new Promise(requestAnimationFrame); const n = performance.now(); t.push(n - a); a = n; } t.sort((x, y) => x - y); return { zombies: B.Z.length, H: B.H, pile: +B.h.toFixed(1), tris: D3.R.info.render.triangles, calls: D3.R.info.render.calls, ms: +t[30].toFixed(1), worst: +t[58].toFixed(1), ratio: D3.ratio }; });
+  console.log(name, JSON.stringify(r));
+}
+// the 3D helpers the taps rely on, and a battle that ends by itself
+check(await p.evaluate(() => { B.Z = []; B.h = 0; render(1 / 60); const cr = [2, 6, 10].map(x => { const v = new THREE.Vector3(-x, 0, 0).project(D3.cam); return Math.abs(tapX((v.x + 1) / 2 * W, (1 - v.y) / 2 * Hc) - x); }); return Math.max(...cr) < .05; }), 'a tap on the ground aims at that spot');
+check(await p.evaluate(() => { const v = new THREE.Vector3(1.2, B.H + 1.8, 0).project(D3.cam), y = (1 - v.y) / 2 * Hc; return y > 0 && y < Hc; }), 'the army is on screen');
+check(await p.evaluate(async () => { S.level = S.best = 1; S.slots = ['rocket', 'dushka', 'marks', 'volt', 'torch'].map(t => ({ t, l: 24, perks: [] })); S.offer = S.perkOffer = null; S.wall = 1; closeOv(); startLevel(); setSpeed(4); const t = performance.now(), b0 = B; while (B === b0 && performance.now() - t < 40000) { await new Promise(r => setTimeout(r, 200)); } setSpeed(1); return S.level === 2 && D3.seen.size <= B.Z.length + 1; }), 'a whole battle plays, is won and the next one starts');
+const aim = await p.evaluate(() => {
+  closeOv(); S.level = S.best = 9; S.wall = 1; startLevel(); paused = true; B.info.hp *= 900; for (let i = 0; i < 600; i++) { step(S, B, 1 / 30); B.lives = 20; }
+  for (let i = 0; i < 60; i++) render(1 / 60);
+  let n = 0, miss = 0; for (const [z, q] of D3.seen) { if (z.st !== 1) continue; const v = new THREE.Vector3(q.x, q.y + .9, q.z).project(D3.cam), t = tapX((v.x + 1) / 2 * W, (1 - v.y) / 2 * Hc); n++; if (t === null || Math.abs(t - zx(B, z)) > 1.5) miss++; }
+  return { n, miss };
+});
+check(aim.n > 10 && !aim.miss, 'a tap on a climber aims at it ' + JSON.stringify(aim));
+const cash = await p.evaluate(() => {
+  S.level = S.best = 1; startLevel(); B.Z = []; const z = spawnZ(B, 'walk'); z.x = 8; z.j = .1365; render(1 / 60);
+  const q = D3.seen.get(z), v = new THREE.Vector3(q.x, q.y + 1.6, q.z).project(D3.cam), txt = [], f = ctx.fillText; ctx.fillText = function (t, x, y) { if (t[0] === '+') txt.push([x, y]); f.call(this, t, x, y); };
+  hit(S, B, z, 1e9, 0); B.Z = []; render(1 / 60); ctx.fillText = f;
+  return txt.length ? Math.round(Math.hypot(txt[0][0] - (v.x + 1) / 2 * W, txt[0][1] - (1 - v.y) / 2 * Hc)) : -1;
+});
+check(cash >= 0 && cash < 8, `the cash shows over the zombie that fell (${cash} px away)`);
+const links = await p.evaluate(() => { const gl = D3.R.getContext(), o = gl.linkProgram; let n = 0; render(1 / 60); gl.linkProgram = function (x) { n++; o.call(gl, x); }; for (let i = 0; i < 4; i++) { breakWall(B, .1); render(1 / 60); } gl.linkProgram = o; paused = false; return n; });
+check(!links, `hitting the wall compiles nothing (${links})`);
+for (const [name, slow, ok] of [['a 30 fps limit (Low Power Mode) keeps the picture sharp', 'true', s => s.ratio === 2 && s.shadows], ['a phone that is really slow gets a lighter picture', 'window.D3 && D3.ratio > 1.4', s => s.ratio < 1.4 && s.ratio >= 1 && s.shadows]]) {
+  const q = await open(`{ const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = f => raf(t => (${slow}) ? raf(f) : f(t)); }`); await q.waitForTimeout(9000);
+  const s = await q.evaluate(() => ({ ratio: D3.ratio, shadows: D3.shadows })); check(ok(s), name + ' ' + JSON.stringify(s)); await q.close();
+}
+{ // Low Power Mode at the start, then normal, then really slow
+  const q = await open(`{ const raf = requestAnimationFrame.bind(window); window.mode = 'cap'; window.requestAnimationFrame = f => raf(t => mode === 'cap' || mode === 'slow' && D3.ratio > 1.4 ? raf(f) : f(t)); }`);
+  await q.waitForTimeout(5000); await q.evaluate(() => { mode = 'fast'; }); await q.waitForTimeout(3000); await q.evaluate(() => { mode = 'slow'; }); await q.waitForTimeout(8000);
+  const r = await q.evaluate(() => D3.ratio); check(r < 1.4, 'real slowness after Low Power Mode still gets a lighter picture ' + r); await q.close();
+}
+{
+  const n = bad, q = await open(`Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } });`);
+  const r = await q.evaluate(() => { try { const m = SND.mode; $('#snd').click(); return [m, SND.mode]; } catch (e) { return e.message; } });
+  check(bad === n && r[0] === 2 && r[1] === 1, 'blocked storage: sound and its button still work ' + r); await q.close();
+}
+const before = bad;
+for (const id of ['oil', 'air', 'sand', 'rage', 'bolt', 'mines', 'arty', 'fire', 'drone']) await p.evaluate(id => { closeOv(); S.sk[id] = { lv: 1, n: 0 }; B.cd[id] = 0; for (let i = 0; i < 12; i++) spawnZ(B, 'walk').x = 3 + i; castSkill(S, B, id); }, id);
+await p.evaluate(() => { B.drop = { x: 8, y: 5, t: 14 }; spawnZ(B, 'giant').x = 9; }); await p.waitForTimeout(700); await p.screenshot({ path: `${OUT}/skills.png` }); await p.waitForTimeout(1500);
+check(bad === before, 'every skill draws without errors');
+console.log(await p.evaluate(() => JSON.stringify(Object.fromEntries(Object.entries(D3.crowds).map(([k, c]) => [k, c.m.geometry.index.count / 3])))));
+// close-ups of the characters
+await p.evaluate(() => { S.level = S.best = 150; S.wall = 0; startLevel(); B.Z = []; B.info.hp = 1e9; ['walk','run','jumper','heavy','armor','gas','screamer','kami','giant','crow'].forEach((t, i) => { const z = spawnZ(B, t); z.x = 9 - i * .85; z.fy = 2.2; z.spd = 0; z.met = 1; }); paused = true; });
+await p.waitForTimeout(300);
+for (const [n, pos, at] of [['faces', [-1.5, 1.8, 9], [-5.4, 1.2, 0]], ['troops', [-4.5, 7, 4.5], [1, 6, 0]]]) {
+  await p.evaluate(([pos, at]) => { const C = D3.cam; C.clearViewOffset(); D3.R.render = (f => function (s, c) { if (pos) { c.position.set(...pos); c.lookAt(...at); c.updateMatrixWorld(); } f.call(D3.R, s, c); })(D3.R0 ||= D3.R.render); }, [pos, at]);
+  await p.waitForTimeout(400); await p.screenshot({ path: `${OUT}/${n}.png`, clip: { x: 0, y: 0, width: 440, height: 410 } });
+}
+await b.close(); process.exit(bad ? 1 : 0);
